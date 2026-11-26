@@ -1,9 +1,108 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#071933"><title>七夜灯塔 · 圣诞倒数</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><script defer src="beacon.js"></script></head>
-<body><main>
-<div class="landscape" aria-hidden="true"><div class="picture"><canvas id="lights" width="1672" height="941"></canvas></div></div><div class="shade"></div>
-<header><div class="season"><b aria-hidden="true">✦</b> 平安夜倒数</div><button id="music" aria-expanded="false" aria-controls="player"><span aria-hidden="true">♫</span> Lonely Christmas</button></header>
-<aside id="player" hidden aria-label="音乐播放器"><div class="player-head"><strong>陈奕迅 · Lonely Christmas</strong><button id="close" aria-label="关闭并停止音乐">×</button></div><div id="media"></div><div class="sources"><button id="switchSource"></button><a target="_blank" rel="noopener" href="https://music.163.com/song?id=66938">网易云音乐 ↗</a></div></aside>
-<section class="intro"><p class="date" id="date"></p><h1>七夜灯塔</h1><p class="note" id="note" aria-live="polite"></p><button id="ignite"><span aria-hidden="true">✧</span> <span id="action"></span></button></section>
-<footer><div class="progress"><span>十二月</span><span id="count"></span></div><nav id="days" aria-label="选择十二月的夜晚"></nav></footer>
-</main></body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#08162a" />
+    <title>七夜灯塔 · 平安夜倒数</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="tree.js"></script>
+    <script defer src="sound.js"></script>
+    <script defer src="photos.js"></script>
+    <script defer src="beacon.js"></script>
+  </head>
+  <body>
+    <main class="world">
+      <header>
+        <div class="brand">
+          <span class="mark" aria-hidden="true">✧</span> 七夜灯塔
+        </div>
+        <div class="tools">
+          <button id="add-photo">＋ 挂上照片</button
+          ><button id="mute" aria-pressed="false">静音</button>
+        </div>
+      </header>
+      <section class="hero">
+        <div class="copy">
+          <p class="dateline"><i></i> DECEMBER 18 — 24</p>
+          <h1>七夜灯塔</h1>
+          <p class="night" id="date"></p>
+          <p class="wish" id="note" aria-live="polite"></p>
+          <button class="primary" id="ignite">
+            <span aria-hidden="true">✦</span>
+            <span id="action">点亮今夜</span></button
+          ><button class="subtle" id="mode"></button>
+        </div>
+        <div id="scene">
+          <canvas
+            id="tree-canvas"
+            role="button"
+            tabindex="0"
+            aria-label="让圣诞树散开再聚拢"
+          ></canvas>
+          <div id="frames"></div>
+        </div>
+        <button id="photo-group" hidden></button>
+      </section>
+      <footer>
+        <div class="rail-title">
+          <span id="calendar-title">七夜日历</span><span id="count"></span>
+        </div>
+        <nav id="days" aria-label="选择十二月的夜晚"></nav>
+        <div class="footer-line">
+          <button id="audio-settings" aria-haspopup="dialog">
+            ♫　Lonely Christmas <small> / 陈奕迅</small></button
+          ><span id="tree-tip">轻触树身，散为星光</span>
+        </div>
+      </footer>
+    </main>
+    <div id="feedback" role="status" hidden></div>
+    <button id="enable-sound" hidden>开启声音</button
+    ><button id="choose-sound" hidden>选择本机音源</button>
+    <div id="mv-panel" hidden><div id="yt-player"></div></div>
+    <dialog id="photos-dialog">
+      <div class="dialog-head">
+        <h2>挂上照片</h2>
+        <button data-close aria-label="关闭">×</button>
+      </div>
+      <p>照片仅保存在这个浏览器。可一次选择多张，点树上的相框查看大图。</p>
+      <label class="file-label"
+        >选择照片<input id="photo-input" type="file" accept="image/*" multiple
+      /></label>
+      <p id="photo-status" role="status"></p>
+    </dialog>
+    <dialog id="viewer">
+      <div class="dialog-head">
+        <span id="photo-count"></span
+        ><button data-close aria-label="关闭大图">×</button>
+      </div>
+      <img id="large-photo" alt="" />
+      <div class="viewer-nav">
+        <button id="prev">上一张</button
+        ><button id="remove-photo">移除挂件</button
+        ><button id="next">下一张</button>
+      </div>
+    </dialog>
+    <dialog id="audio-dialog">
+      <div class="dialog-head">
+        <h2>音乐设置</h2>
+        <button data-close aria-label="关闭">×</button>
+      </div>
+      <p>陈奕迅 · Lonely Christmas（粤语）</p>
+      <p id="sound-info">
+        点灯时自动播放当晚片段。也可以选择本机的同版本录音。
+      </p>
+      <label class="file-label"
+        >选择本地音源<input type="file" accept="audio/*" id="audio-file"
+      /></label>
+      <p id="file-info" role="status"></p>
+      <button class="subtle" id="clear-audio" hidden>
+        移除本机音源，恢复官方播放器
+      </button>
+    </dialog>
+  </body>
+</html>
