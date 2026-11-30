@@ -1,5 +1,36 @@
+/*
+ * lerp and damp below are from three.js r160, src/math/MathUtils.js.
+ * https://github.com/mrdoob/three.js/blob/r160/src/math/MathUtils.js
+ *
+ * The MIT License
+ * Copyright © 2010-2023 three.js authors
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
 (() => {
   "use strict";
+  function lerp(x, y, t) {
+    return (1 - t) * x + t * y;
+  }
+  function damp(x, y, lambda, dt) {
+    return lerp(x, y, 1 - Math.exp(-lambda * dt));
+  }
   const TAU = 2 * Math.PI;
   const mobile = matchMedia("(max-width: 720px), (pointer: coarse)").matches;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -17,6 +48,7 @@
     canvas,
     ctx,
     still,
+    halo,
     frame,
     start,
     lastFrame = -100,
@@ -39,6 +71,8 @@
   const particles = [],
     sparks = [],
     flakes = [],
+    dust = [],
+    ornaments = [],
     photoSlots = new Map();
   const frameEvent = new Event("beacon-frame");
   function add(x, y, z, size, color, spark = false) {
@@ -61,24 +95,26 @@
   }
   function generate() {
     const green = [
-      "#102c36",
-      "#17404b",
-      "#1b525b",
-      "#2a676c",
-      "#477d80",
-      "#669597",
+      "#061e28",
+      "#0a3238",
+      "#104840",
+      "#195f50",
+      "#32806a",
+      "#60a78b",
     ];
-    const snow = ["#567c9f", "#779ab6", "#9bb9cd", "#c2d6df", "#e1ebec"];
-    const needles = mobile ? 62 : 101;
-    for (let level = 0; level < 19; level++) {
-      const t = level / 19,
-        root = 0.16 + 0.825 * t;
+    const snow = ["#365768", "#527b8d", "#759caf", "#a9cbd4", "#d6e9df"];
+    const needles = mobile ? 83 : 140;
+    const tiers = 15;
+    for (let level = 0; level < tiers; level++) {
+      const t = level / tiers,
+        root = 0.175 + 0.855 * t;
       const length =
         Math.pow(1 - t, 0.82) * (0.94 + 0.06 * Math.sin(level * 2.3));
       const branches = Math.round(14 - level * 0.31);
       for (let b = 0; b < branches; b++) {
         const angle = (TAU * b) / branches + level * 2.42 + random() * 0.2;
-        const reach = length * (0.81 + 0.19 * random());
+        const reach = length * (0.84 + 0.16 * random());
+        const cap = random() * 0.26 + 0.72;
         for (let i = 0; i < Math.ceil(needles * (0.48 + 0.52 * (1 - t))); i++) {
           const along = Math.sqrt(random()),
             fan =
@@ -91,21 +127,20 @@
             z = Math.sin(a) * r;
           const y =
             root -
-            (0.1 + 0.03 * (1 - t)) * along +
-            0.034 * Math.pow(along, 5) +
-            (random() - 0.5) * 0.025 * (1 - t);
+            (0.105 + 0.046 * (1 - t)) * along +
+            0.037 * Math.pow(along, 5) +
+            (random() - 0.5) * 0.018 * (1 - t);
           const snowy =
-            random() <
-            (0.15 + 0.39 * along) *
-              (0.63 + 0.31 * Math.cos(a + 2.1)) *
-              (0.7 + 0.6 * Math.pow(Math.cos(fan * 12), 2));
+            along > cap - 0.25 &&
+            Math.abs(fan + 0.025) < 0.052 &&
+            random() < 0.49;
           const shade = clamp(
-            0.37 + 0.31 * Math.cos(a + 1.8) + 0.22 * along + 0.19 * random(),
+            0.23 + 0.26 * Math.cos(a - 0.65) + 0.39 * along + 0.12 * random(),
           );
           const color = snowy
             ? snow[Math.floor(shade * (snow.length - 1))]
             : green[Math.floor(shade * (green.length - 1))];
-          add(x, y, z, 0.85 + random() * (snowy ? 1.35 : 1.0), color);
+          add(x, y, z, 1.02 + random() * (snowy ? 0.9 : 1.25), color);
         }
       }
     }
@@ -128,12 +163,49 @@
         y,
         Math.sin(a) * r,
         0.9 + random(),
-        random() < 0.65 ? "#e4e4c2" : "#acd5e1",
+        random() < 0.65 ? "#ffcb77" : "#c69c58",
         true,
       );
     }
     for (let i = 0; i < (mobile ? 23 : 41); i++)
       flakes.push([random(), random(), 0.45 + random(), random() * TAU]);
+    for (let i = 0; i < (mobile ? 46 : 88); i++) {
+      dust.push({
+        height: random(),
+        phase: random() * TAU,
+        aperture: 0.5 + 0.55 * random(),
+        speed: 0.03 + 0.047 * random(),
+        size: 0.5 + random() * 0.85,
+      });
+    }
+    for (let row = 0; row < 7; row++) {
+      const y = 0.14 + row * 0.105;
+      const count = Math.max(1, Math.round(5 - row * 0.62));
+      for (let i = 0; i < count; i++) {
+        const a = 0.25 + ((i + 0.22 * (row % 2) + 0.1) / count) * 2.65;
+        const x = (1 - y) * 0.91 * Math.cos(a),
+          z = (1 - y) * Math.sin(a);
+        // Keep frames readable even when all six photo slots are occupied.
+        if (
+          photoLayout.some(
+            ([px, py]) => Math.abs(px - x) < 0.145 && Math.abs(py - y) < 0.057,
+          )
+        )
+          continue;
+        const phase = random() * TAU;
+        ornaments.push({
+          x,
+          y,
+          z,
+          phase,
+          twist: 0.8,
+          sx: 0.5 + 0.37 * Math.cos(phase),
+          sy: 0.49 + 0.32 * Math.sin(phase),
+          kind: (row + i) % 3,
+          scale: 0.73 + 0.45 * random(),
+        });
+      }
+    }
     particles.sort((a, b) => a.z - b.z);
   }
   function project(p) {
@@ -142,13 +214,10 @@
   function drift(p, amount) {
     const [x, y] = project(p);
     const swirl = Math.sin(amount * Math.PI);
+    const arc = p.phase + amount * (3.5 + (p.twist || 0));
     return [
-      x * (1 - amount) +
-        w * p.sx * amount +
-        Math.sin(p.phase + amount * 4) * radius * 0.32 * swirl,
-      y * (1 - amount) +
-        h * p.sy * amount +
-        Math.cos(p.phase + amount * 3) * height * 0.12 * swirl,
+      lerp(x, w * p.sx, amount) + Math.sin(arc) * radius * 0.38 * swirl,
+      lerp(y, h * p.sy, amount) + Math.cos(arc) * height * 0.13 * swirl,
     ];
   }
   function paintParticles(target, settled) {
@@ -164,7 +233,12 @@
       const [x, y] = amount > 0.0001 ? drift(p, amount) : project(p);
       const size = p.size * unit * (1 - amount * 0.48);
       target.fillStyle = p.color;
-      target.fillRect(x, y, size * (1.12 + 0.2 * p.y), size);
+      target.fillRect(
+        x,
+        y,
+        size * (1.15 + 0.55 * Math.abs(p.x)),
+        size * (0.72 + amount * 0.28),
+      );
     }
   }
   function resize() {
@@ -190,17 +264,138 @@
   function bulb(x, y, r, alpha, bright) {
     ctx.globalAlpha = alpha;
     if (bright) {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r * 5);
-      g.addColorStop(0, "#ffc26ac9");
-      g.addColorStop(0.27, "#ffab4d80");
-      g.addColorStop(1, "#fdaa4200");
-      ctx.fillStyle = g;
-      ctx.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
+      ctx.drawImage(halo, x - r * 5, y - r * 5, r * 10, r * 10);
     }
     ctx.fillStyle = bright ? "#fff2b9" : "#ac9472";
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.fill();
+  }
+  function createHalo() {
+    const texture = document.createElement("canvas");
+    texture.width = texture.height = 64;
+    const c = texture.getContext("2d"),
+      g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "#fff2c7f0");
+    g.addColorStop(0.17, "#ffb450b0");
+    g.addColorStop(0.58, "#e89b422f");
+    g.addColorStop(1, "#d7882600");
+    c.fillStyle = g;
+    c.fillRect(0, 0, 64, 64);
+    return texture;
+  }
+  function ground(visibility) {
+    if (visibility < 0.01) return;
+    ctx.save();
+    // Flatten the lunar shadow towards the valley, then tighten it around the trunk.
+    ctx.translate(cx - radius * 0.18, foot + 1);
+    ctx.scale(radius * 1.15, height * 0.039);
+    let g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, "#011126d9");
+    g.addColorStop(0.48, "#07152c8c");
+    g.addColorStop(1, "#07152c00");
+    ctx.globalAlpha = visibility;
+    ctx.fillStyle = g;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(cx, foot);
+    ctx.scale(radius * 0.27, height * 0.013);
+    g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, "#03101cea");
+    g.addColorStop(1, "#03101c00");
+    ctx.fillStyle = g;
+    ctx.globalAlpha = visibility;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  function goldDust() {
+    if (intro < 0.05) return;
+    ctx.save();
+    for (const p of dust) {
+      const angle = p.phase + (reduced ? 0 : time * p.speed);
+      const u = p.height;
+      const ring = radius * (1.12 - u * 0.7 + spread * 0.37) * p.aperture;
+      const x = cx + Math.cos(angle) * ring;
+      const y =
+        foot -
+        height * (u + 0.035 * Math.sin(angle * 2 + p.phase)) +
+        0.06 * height * Math.sin(angle);
+      const twinkle = 0.5 + 0.5 * Math.sin(p.phase + time * 0.85);
+      const sz = p.size * Math.max(0.8, height / 600);
+      ctx.globalAlpha = (0.26 + 0.66 * twinkle) * ease(intro / 0.5);
+      ctx.fillStyle = twinkle > 0.83 ? "#ffeac0" : "#daa566";
+      ctx.beginPath();
+      ctx.arc(x, y, sz, 0, TAU);
+      ctx.fill();
+      if (twinkle > 0.93) {
+        ctx.drawImage(halo, x - sz * 5, y - sz * 5, sz * 10, sz * 10);
+        ctx.fillRect(x - sz * 2.2, y - 0.38, sz * 4.4, 0.76);
+        ctx.fillRect(x - 0.38, y - sz * 2.2, 0.76, sz * 4.4);
+      }
+    }
+    ctx.restore();
+  }
+  const ornamentTints = [
+    ["#fff7ce", "#d49a49", "#734326", "#382816"],
+    ["#ffdaaa", "#bc594a", "#792b32", "#3b1924"],
+    ["#e0f4f0", "#76a9a7", "#35626c", "#1f3d49"],
+  ];
+  function dressBranches() {
+    ctx.save();
+    for (const p of ornaments) {
+      const arrive = ease((intro - 0.15 - p.y * 0.43) / 0.36);
+      if (arrive < 0.01) continue;
+      const amount = Math.max(spread, 1 - arrive);
+      const [x, y] = drift(p, amount);
+      const r = Math.max(2.8, height * 0.013 * p.scale) * (1 - 0.27 * amount);
+      const colors = ornamentTints[p.kind];
+      ctx.globalAlpha = arrive;
+      ctx.strokeStyle = "#d0aa6b";
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x, y - r * 2.55);
+      ctx.lineTo(x, y - r);
+      ctx.stroke();
+      ctx.fillStyle = "#b79867";
+      ctx.fillRect(x - r * 0.29, y - r * 1.2, r * 0.58, r * 0.37);
+      const g = ctx.createRadialGradient(
+        x - r * 0.32,
+        y - r * 0.46,
+        0,
+        x + r * 0.13,
+        y + r * 0.12,
+        r * 1.23,
+      );
+      g.addColorStop(0, colors[0]);
+      g.addColorStop(0.27, colors[1]);
+      g.addColorStop(0.78, colors[2]);
+      g.addColorStop(1, colors[3]);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      if (p.kind === 2) {
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x + r * 0.73, y - r * 0.1);
+        ctx.lineTo(x, y + r * 1.25);
+        ctx.lineTo(x - r * 0.73, y - r * 0.1);
+        ctx.closePath();
+      } else ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = "#fff1ce";
+      ctx.globalAlpha = arrive * 0.83;
+      ctx.beginPath();
+      ctx.ellipse(
+        x - r * 0.28,
+        y - r * 0.47,
+        r * 0.24,
+        r * 0.105,
+        -0.6,
+        0,
+        TAU,
+      );
+      ctx.fill();
+    }
+    ctx.restore();
   }
   function ribbonPoint(n, t) {
     const u = (n + t) / 7,
@@ -342,16 +537,25 @@
   function animate(ms) {
     frame = requestAnimationFrame(animate);
     if (document.hidden || !w || ms - lastFrame < (mobile ? 32 : 24)) return;
+    const dt = (ms - lastFrame) / 1000;
     lastFrame = ms;
     time = ms / 1000;
     intro = reduced ? 1 : clamp((time - start) / 3.45);
-    spread = Math.max(
+    const target = Math.max(
       cycle(time - scatterAt, 0.92, 0.43, 1.55),
       cycle(time - finaleAt, 1.04, 0.36, 1.56),
     );
-    if (reduced) spread *= 0.07;
+    // Frame-rate-independent settling leaves a short inertial tail on regrouping.
+    spread = damp(
+      spread,
+      reduced ? target * 0.07 : target,
+      target > spread ? 13 : 15,
+      dt,
+    );
+    if (target === 0 && spread < 0.001) spread = 0;
     const visibility = (1 - ease(spread / 0.76)) * ease((intro - 0.55) / 0.45);
     ctx.clearRect(0, 0, w, h);
+    ground(visibility);
     ctx.save();
     for (const [fx, fy, s, phase] of flakes) {
       const x = ((fx + Math.sin(time * 0.22 + phase) * 0.019 + 1) % 1) * w,
@@ -380,6 +584,8 @@
       ctx.restore();
     } else paintParticles(ctx, false);
     drawWires(true, visibility);
+    dressBranches();
+    goldDust();
     starAlpha = lit.has(6) ? 1 : 0;
     if (finaleAt > 0 && time - finaleAt < 6.2)
       starAlpha = ease((time - finaleAt - 5.36) / 0.56);
@@ -433,6 +639,7 @@
     scene = document.querySelector("#scene");
     canvas = document.querySelector("#tree-canvas");
     ctx = canvas.getContext("2d");
+    halo = createHalo();
     generate();
     resize();
     start = performance.now() / 1000;

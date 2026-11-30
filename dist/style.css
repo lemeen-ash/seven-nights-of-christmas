@@ -30,6 +30,39 @@ canvas:focus-visible,
 [hidden] {
   display: none !important;
 }
+.snowfall {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.snowfall i {
+  position: absolute;
+  top: -8px;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #f3f7ff;
+  box-shadow: 0 0 4px #dbe8ff80;
+  animation: alpine-snow var(--duration) linear infinite;
+}
+@keyframes alpine-snow {
+  0% {
+    transform: translate3d(-20px, 0, 0);
+  }
+  50% {
+    transform: translate3d(15px, max(50svh, 400px), 0);
+  }
+  100% {
+    transform: translate3d(44px, max(106svh, 850px), 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    display: none;
+  }
+}
 .world {
   isolation: isolate;
   position: relative;

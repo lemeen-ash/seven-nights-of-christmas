@@ -3,11 +3,12 @@
   "use strict";
 
   // Set audioUrl to a same-origin, licensed copy of this recording when available.
-  // The 4 A Change & Hits synchronized lyric cue is 86.21 s (NetEase track 66938).
-  // Start 160 ms early to preserve the initial consonant. Check against any replacement master.
+  // Eason 4 A Change & Hits, 280.211 s MP3: separated vocals rise at 86.62 s;
+  // offline speech alignment puts the first /m/ at 86.68 s. Allow 140 ms of pre-roll.
+  // Recheck the cue if the recording or mastering changes.
   const score = {
     videoId: "RJbmHG4pXuA",
-    audioUrl: "",
+    audioUrl: document.documentElement.dataset.soundtrack || "",
     fadeSeconds: 1.15,
     nights: [
       { start: 0, end: 13.4 },
@@ -15,8 +16,8 @@
       { start: 25.5, end: 37.5 },
       { start: 37.5, end: 50 },
       { start: 50, end: 62.35 },
-      { start: 62.35, end: 86.05 },
-      { start: 86.05, end: null },
+      { start: 62.35, end: 86.48 },
+      { start: 86.48, end: null },
     ],
   };
 

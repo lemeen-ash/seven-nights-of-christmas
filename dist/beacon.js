@@ -1,5 +1,20 @@
 (() => {
   const get = (id) => document.getElementById(id);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const snow = document.createDocumentFragment();
+    const count = matchMedia("(max-width:720px)").matches ? 12 : 26;
+    for (let i = 0; i < count; i++) {
+      const flake = document.createElement("i");
+      const depth = (i % 5) / 4;
+      flake.style.left = ((i * 61.8) % 103) + "%";
+      flake.style.setProperty("--size", 1.1 + depth * 2.6 + "px");
+      flake.style.setProperty("--duration", 24 - 11 * depth + (i % 4) + "s");
+      flake.style.animationDelay = -(i * 7.39) + "s";
+      flake.style.opacity = 0.16 + depth * 0.26;
+      snow.append(flake);
+    }
+    get("snowfall").append(snow);
+  }
   const wishes = [
     "雪落在松针上，第一盏灯为你而亮。",
     "小铃铛亮了。愿你回家时，总有一扇窗亮着。",
@@ -219,6 +234,10 @@
     });
   }
   let fileChosen = false;
+  const defaultSource = document.documentElement.dataset.soundtrack
+    ? "本机预览音轨 · Lonely Christmas"
+    : "英皇娱乐官方播放器";
+  get("file-info").textContent = defaultSource;
   storedTrack((s) => s.get("recording"), "readonly")
     .then((file) => {
       if (file && !fileChosen && sounded === -1) {
@@ -237,7 +256,7 @@
     }
     fileChosen = true;
     window.beaconSound.useFile(null);
-    get("file-info").textContent = "已恢复官方播放器。";
+    get("file-info").textContent = defaultSource;
     get("clear-audio").hidden = true;
     get("audio-file").value = "";
   };
