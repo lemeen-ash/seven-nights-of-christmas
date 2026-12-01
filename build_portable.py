@@ -1,0 +1,33 @@
+"""Build the single-file guest edition from the same static site."""
+import base64
+import re
+from pathlib import Path
+
+DIST = Path(__file__).resolve().parent / "dist"
+
+
+def data_url(name, mime):
+    encoded = base64.b64encode((DIST / name).read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{encoded}"
+
+
+def build():
+    bg = data_url("valley.webp", "image/webp")
+    qr = data_url("invitation-qr.png", "image/png")
+    page = (DIST / "index.html").read_text(encoding="utf-8")
+    style = (DIST / "style.css").read_text(encoding="utf-8").replace("valley.webp", bg)
+    page = re.sub(r'<link rel="stylesheet" href="style.css"\s*/?>', lambda _: f"<style>{style}</style>", page)
+    scripts = re.findall(r'<script defer src="([^"]+)"></script>', page)
+    page = re.sub(r'<script defer src="[^"]+"></script>', "", page)
+    page = page.replace("</head>", "<!--gift-payload-->\n</head>", 1)
+    for name in scripts:
+        script = (DIST / name).read_text(encoding="utf-8")
+        script = script.replace('"valley.webp"', f'"{bg}"').replace('"invitation-qr.png"', f'"{qr}"')
+        script = re.sub(r"</script", lambda _: r"<\/script", script, flags=re.IGNORECASE)
+        page = page.replace("</body>", f"<script>{script}</script>\n</body>", 1)
+    (DIST / "seven-nights.html").write_text(page, encoding="utf-8")
+
+
+if __name__ == "__main__":
+    build()
+

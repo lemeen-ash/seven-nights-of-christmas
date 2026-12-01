@@ -1,6 +1,12 @@
 (() => {
   const get = (id) => document.getElementById(id);
   const pageSize = 6;
+  const gift = JSON.parse(
+    document.getElementById("gift-data")?.textContent || "null",
+  );
+  window.beaconGift = gift;
+  const albumName =
+    "seven-night-photo-ornaments" + (gift?.id ? "-" + gift.id : "");
   let photos = [],
     frames = [],
     page = 0,
@@ -10,7 +16,7 @@
   function db() {
     if (!database)
       database = new Promise((resolve, reject) => {
-        const req = indexedDB.open("seven-night-photo-ornaments", 1);
+        const req = indexedDB.open(albumName, 1);
         req.onupgradeneeded = () =>
           req.result.createObjectStore("photos", {
             keyPath: "id",
@@ -102,15 +108,31 @@
     get("large-photo").src = largeUrl;
     get("large-photo").alt = item.name;
     get("photo-count").textContent = opened + 1 + " / " + photos.length;
+    get("remove-photo").hidden = Boolean(item.gift);
     get("prev").disabled = get("next").disabled = photos.length <= 1;
     if (!get("viewer").open) get("viewer").showModal();
   }
+  const enclosed = (gift?.photos || []).map((data, i) => {
+    const bytes = Uint8Array.from(atob(data.image.split(",")[1]), (c) =>
+      c.charCodeAt(0),
+    );
+    const blob = new Blob([bytes], { type: "image/jpeg" });
+    return {
+      file: blob,
+      thumb: blob,
+      ratio: data.ratio,
+      name: "贺卡照片 " + (i + 1),
+      gift: true,
+    };
+  });
   const galleryReady = transact("readonly", (s) => s.getAll())
     .then((list) => {
-      photos = list;
+      photos = [...enclosed, ...list];
       render();
     })
     .catch(() => {
+      photos = enclosed;
+      render();
       get("photo-status").textContent =
         "浏览器未开放本地存储，请在普通浏览窗口添加照片。";
     });
@@ -175,4 +197,34 @@
     }
   };
   window.addEventListener("beacon-frame", positions);
+  window.beaconGiftPhotos = async () => {
+    await galleryReady;
+    return Promise.all(
+      photos.slice(page * pageSize, (page + 1) * pageSize).map(async (item) => {
+        const url = URL.createObjectURL(item.file);
+        try {
+          const img = new Image();
+          img.src = url;
+          await img.decode();
+          const factor = Math.min(
+            1,
+            1000 / Math.max(img.naturalWidth, img.naturalHeight),
+          );
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(img.naturalWidth * factor));
+          canvas.height = Math.max(1, Math.round(img.naturalHeight * factor));
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#fff4dc";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          return {
+            image: canvas.toDataURL("image/jpeg", 0.84),
+            ratio: item.ratio,
+          };
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      }),
+    );
+  };
 })();

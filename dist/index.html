@@ -8,12 +8,31 @@
     />
     <meta name="theme-color" content="#08162a" />
     <title>七夜灯塔 · 平安夜倒数</title>
+    <meta
+      name="description"
+      content="在雪夜点亮七段灯带，挂上照片，把平安夜的祝福送给朋友。"
+    />
+    <meta property="og:title" content="七夜灯塔 · 为你点一棵圣诞树" />
+    <meta
+      property="og:description"
+      content="轻触树身，看它散成星光。12 月 18 日至 24 日，每晚点亮一段灯带。"
+    />
+    <meta property="og:type" content="website" />
+    <link
+      rel="canonical"
+      href="https://seven-nights-snow-beacon.flowingtruffle5.chatgpt.site/"
+    />
+    <meta
+      property="og:image"
+      content="https://seven-nights-snow-beacon.flowingtruffle5.chatgpt.site/share-cover.jpg"
+    />
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="style.css" />
     <script defer src="tree.js"></script>
     <script defer src="sound.js"></script>
     <script defer src="photos.js"></script>
     <script defer src="beacon.js"></script>
+    <script defer src="share.js"></script>
   </head>
   <body>
     <main class="world">
@@ -25,12 +44,14 @@
         <div class="tools">
           <button id="add-photo">＋ 挂上照片</button
           ><button id="mute" aria-pressed="false">静音</button>
+          <button id="open-share" aria-haspopup="dialog">分享</button>
         </div>
       </header>
       <section class="hero">
         <div class="copy">
           <p class="dateline"><i></i> DECEMBER 18 — 24</p>
           <h1>七夜灯塔</h1>
+          <p id="received-wish" hidden></p>
           <p class="night" id="date"></p>
           <p class="wish" id="note" aria-live="polite"></p>
           <button class="primary" id="ignite">
@@ -65,9 +86,35 @@
     <button id="enable-sound" hidden>开启声音</button
     ><button id="choose-sound" hidden>选择本机音源</button>
     <div id="mv-panel" hidden><div id="yt-player"></div></div>
-    <dialog id="photos-dialog">
+    <dialog id="share-dialog" aria-labelledby="share-title">
       <div class="dialog-head">
-        <h2>挂上照片</h2>
+        <h2 id="share-title">把树送给朋友</h2>
+        <button data-close aria-label="关闭分享">×</button>
+      </div>
+      <label for="greeting">写句祝福 <small>（选填）</small></label>
+      <textarea
+        rows="2"
+        maxlength="80"
+        id="greeting"
+        placeholder="愿这七盏灯，陪你走到平安夜。"
+      ></textarea>
+      <p>
+        发链接，朋友可以读祝福、亲手点灯。想把眼前的灯光和照片也送给对方，可以保存贺卡。
+      </p>
+      <div class="share-actions">
+        <button class="primary" id="share-link">分享链接</button
+        ><button id="save-card">保存贺卡</button>
+      </div>
+      <button id="save-web" class="subtle">
+        导出互动网页（含当前这组照片）
+      </button>
+      <input id="manual-link" aria-label="长按复制分享链接" readonly hidden />
+      <p id="share-status" role="status"></p>
+      <img id="card-preview" alt="可长按保存的圣诞贺卡" hidden />
+    </dialog>
+    <dialog id="photos-dialog" aria-labelledby="photos-title">
+      <div class="dialog-head">
+        <h2 id="photos-title">挂上照片</h2>
         <button data-close aria-label="关闭">×</button>
       </div>
       <p>照片仅保存在这个浏览器。可一次选择多张，点树上的相框查看大图。</p>
@@ -76,7 +123,7 @@
       /></label>
       <p id="photo-status" role="status"></p>
     </dialog>
-    <dialog id="viewer">
+    <dialog id="viewer" aria-label="照片大图">
       <div class="dialog-head">
         <span id="photo-count"></span
         ><button data-close aria-label="关闭大图">×</button>
@@ -88,7 +135,7 @@
         ><button id="next">下一张</button>
       </div>
     </dialog>
-    <dialog id="audio-dialog">
+    <dialog id="audio-dialog" aria-label="音乐设置">
       <div class="dialog-head">
         <h2>音乐设置</h2>
         <button data-close aria-label="关闭">×</button>
@@ -101,6 +148,14 @@
         >选择本地音源<input type="file" accept="audio/*" id="audio-file"
       /></label>
       <p id="file-info" role="status"></p>
+      <p>
+        <a
+          href="https://music.163.com/song?id=66938"
+          target="_blank"
+          rel="noopener"
+          >在网易云音乐听原曲 ↗</a
+        >
+      </p>
       <button class="subtle" id="clear-audio" hidden>
         移除所选文件，恢复默认音源
       </button>

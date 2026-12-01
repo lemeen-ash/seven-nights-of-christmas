@@ -473,3 +473,56 @@ dialog::backdrop {
     transform: translate(-50%, -50%);
   }
 }
+#share-dialog textarea,
+#manual-link {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  background: #07182b;
+  color: #f7f1df;
+  border: 1px solid #82909e;
+  border-radius: 5px;
+  font: inherit;
+}
+#share-dialog textarea {
+  resize: vertical;
+}
+#share-dialog label {
+  display: block;
+  margin-top: 16px;
+}
+.share-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#save-card {
+  border: 1px solid #bfa782;
+  background: #142a40;
+  border-radius: 6px;
+  padding: 10px 19px;
+}
+#card-preview {
+  width: min(240px, 100%);
+  display: block;
+  margin: 12px auto;
+}
+#received-wish {
+  color: #f1d3a1;
+  overflow-wrap: anywhere;
+  max-width: 32em;
+}
+#share-status:empty {
+  display: none;
+}
+@media (max-width: 400px) {
+  .tools button {
+    padding: 6px 10px;
+  }
+  .tools {
+    gap: 4px;
+  }
+  .brand {
+    letter-spacing: 0.05em;
+  }
+}

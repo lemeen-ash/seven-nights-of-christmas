@@ -66,7 +66,10 @@
     demo = date.limit < 0 || forcedDemo;
     limit = demo ? 6 : date.limit;
     const nextKey =
-      "seven-nights-" + date.year + (demo ? "-preview" : "-advent");
+      "seven-nights-" +
+      date.year +
+      (demo ? "-preview" : "-advent") +
+      (window.beaconGift?.id ? "-" + window.beaconGift.id : "");
     if (force || key !== nextKey) {
       if (key && key !== nextKey) {
         pendingFinal = false;
@@ -79,9 +82,10 @@
         stored = JSON.parse(read(key));
       } catch {}
       lit = new Set(
-        Array.isArray(stored)
-          ? stored.filter((n) => Number.isInteger(n) && n >= 0 && n <= limit)
-          : [],
+        (Array.isArray(stored)
+          ? stored
+          : window.beaconGift?.lights || []
+        ).filter((n) => Number.isInteger(n) && n >= 0 && n <= limit),
       );
       selected = demo ? (firstUnlit() ?? 6) : limit;
       window.beaconTree.setLit([...lit]);
@@ -97,13 +101,15 @@
     get("note").textContent = lit.has(selected)
       ? wishes[selected]
       : demo
-        ? "点一盏灯，提前听见这一夜的音乐。"
+        ? "12 月 18 日正式开灯。现在可以提前点亮七夜。"
         : "点亮枝头的挂饰，听这一夜的音乐。";
     get("action").textContent = lit.has(selected)
       ? firstUnlit() !== undefined
         ? "点亮下一夜"
         : "重听这一夜"
-      : "点亮今夜";
+      : demo
+        ? "提前点灯"
+        : "点亮今夜";
     get("calendar-title").textContent = demo ? "提前试灯" : "平安夜倒数";
     get("count").textContent = "已点亮　" + lit.size + " / 7";
     get("mode").textContent =
@@ -197,7 +203,11 @@
     window.beaconSound.retry();
   };
   window.addEventListener("beacon-audio", ({ detail: d }) => {
-    if (d.night === 6 && ["playing", "unavailable"].includes(d.state)) finale();
+    if (
+      d.night === 6 &&
+      ["playing", "unavailable", "blocked"].includes(d.state)
+    )
+      finale();
     if (d.state === "playing") {
       get("choose-sound").hidden = true;
       get("enable-sound").hidden = true;
