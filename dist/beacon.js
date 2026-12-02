@@ -62,15 +62,6 @@
   reducedSnow.addEventListener("change", scatterSnow);
   narrowSnow.addEventListener("change", scatterSnow);
   scatterSnow();
-  const wishes = [
-    "雪落在松针上，第一盏灯为你而亮。",
-    "小铃铛亮了。愿你回家时，总有一扇窗亮着。",
-    "把一枚松果，留给路过的小松鼠。",
-    "把惦记系在红丝带上，送给远方的人。",
-    "一封冬日来信，落在发光的枝头。",
-    "让这盏小灯陪你走过长夜。",
-    "星光亮到树梢。平安夜快乐。",
-  ];
   const read = (key) => {
     try {
       return localStorage.getItem(key);
@@ -154,23 +145,19 @@
       " 日　/　第" +
       "一二三四五六七"[selected] +
       "夜";
-    if (upcoming) get("date").textContent = "12 月 18 日 · 第一夜开灯";
-    get("note").textContent = upcoming
-      ? "12 月 18 日起，每天自动亮一盏。现在可以提前试灯。"
-      : lit.has(selected)
-        ? wishes[selected]
-        : "点亮一盏灯，听这一夜的音乐。";
+    if (upcoming) get("date").textContent = "12 月 18 日开灯";
     get("action").textContent = upcoming
-      ? "提前试灯"
+      ? "提前点亮第一夜"
       : !demo
-        ? "听这一夜"
+        ? "播放当晚音乐"
         : !lit.has(selected)
-          ? "提前点灯"
+          ? "点亮这一夜"
           : firstUnlit() !== undefined
             ? "点亮下一夜"
-            : "重听这一夜";
-    get("calendar-title").textContent = demo ? "提前试灯" : "平安夜倒数";
-    get("count").textContent = "已点亮　" + lit.size + " / 7";
+            : "重听当晚音乐";
+    get("calendar-title").textContent = demo ? "十二月 · 试灯" : "十二月";
+    const count = "已点亮 " + lit.size + " / 7";
+    if (get("count").textContent !== count) get("count").textContent = count;
     get("mode").textContent = demo
       ? "返回正式日历"
       : upcoming
@@ -252,8 +239,17 @@
     sync();
     render();
   };
-  get("reset-demo").onclick = () => {
+  get("scatter-tree").onclick = () => window.beaconTree.scatter();
+  get("reset-demo").onclick = async () => {
     if (demo && lit.size === 7) {
+      if (
+        !(await window.beaconConfirm(
+          "重新试灯？",
+          "本轮七盏灯将熄灭，正式日历和照片会保留。",
+          "重新试灯",
+        ))
+      )
+        return;
       window.beaconSound.stop();
       pendingFinal = false;
       lit.clear();
@@ -298,8 +294,7 @@
       window.beaconNotice(d.reason);
       get("sound-info").textContent = d.reason;
     }
-    if (d.state === "ended")
-      get("sound-info").textContent = "当晚片段已结束。点亮过的日期可以重听。";
+    if (d.state === "ended") get("sound-info").textContent = "当晚片段已结束。";
   });
   get("audio-settings").onclick = () => get("audio-dialog").showModal();
   get("choose-sound").onclick = get("audio-settings").onclick;
@@ -333,6 +328,14 @@
     })
     .catch(() => {});
   get("clear-audio").onclick = async () => {
+    if (
+      !(await window.beaconConfirm(
+        "恢复默认音源？",
+        "将移除此浏览器保存的录音副本，设备中的原文件会保留。",
+        "恢复音源",
+      ))
+    )
+      return;
     try {
       await storedTrack((s) => s.delete("recording"), "readwrite");
     } catch {
@@ -344,6 +347,7 @@
     get("file-info").textContent = defaultSource;
     get("clear-audio").hidden = true;
     get("audio-file").value = "";
+    get("audio-file").focus();
   };
   get("audio-file").onchange = async (e) => {
     const file = e.target.files[0];
@@ -362,6 +366,51 @@
       window.beaconNotice("本次可播放，浏览器空间不足，未保存音源。");
     }
   };
+  window.beaconConfirm = (title, consequence, action) => {
+    const dialog = get("confirm-dialog");
+    get("confirm-title").textContent = title;
+    get("confirm-effect").textContent = consequence;
+    get("confirm-action").textContent = action;
+    dialog.returnValue = "cancel";
+    return new Promise((resolve) => {
+      dialog.addEventListener(
+        "close",
+        () => resolve(dialog.returnValue === "confirm"),
+        { once: true },
+      );
+      dialog.showModal();
+    });
+  };
+  const info = get("photo-info");
+  const wrap = info.parentElement;
+  let pinned = false;
+  function showTip(open) {
+    get("storage-tip").hidden = !open;
+    info.setAttribute("aria-expanded", String(open));
+  }
+  function dismissTip() {
+    pinned = false;
+    showTip(false);
+  }
+  info.onfocus = () => showTip(true);
+  info.onblur = dismissTip;
+  wrap.onpointerenter = (e) => {
+    if (e.pointerType === "mouse") showTip(true);
+  };
+  wrap.onpointerleave = () => {
+    if (!pinned && document.activeElement !== info) showTip(false);
+  };
+  info.onclick = () => {
+    pinned = !pinned;
+    showTip(pinned);
+  };
+  get("photos-dialog").addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !get("storage-tip").hidden) {
+      e.preventDefault();
+      dismissTip();
+    }
+  });
+  get("photos-dialog").addEventListener("close", dismissTip);
   for (const btn of document.querySelectorAll("[data-close]"))
     btn.onclick = () => btn.closest("dialog").close();
   window.beaconTree.init();

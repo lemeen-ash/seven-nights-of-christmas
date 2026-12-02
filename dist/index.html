@@ -44,27 +44,23 @@
       </div>
       <div class="snowfall" id="snowfall" aria-hidden="true"></div>
       <header>
-        <div class="brand">
-          <span class="mark" aria-hidden="true">✧</span> 七夜灯塔
-        </div>
         <div class="tools">
-          <button id="add-photo">＋ 挂上照片</button
-          ><button id="mute" aria-pressed="false">静音</button>
-          <button id="open-share" aria-haspopup="dialog">分享</button>
+          <button id="add-photo" aria-haspopup="dialog">挂上照片</button>
+          <button id="open-share" aria-haspopup="dialog">分享这棵树</button>
         </div>
       </header>
       <section class="hero">
         <div class="copy">
-          <p class="dateline"><i></i> DECEMBER 18 — 24</p>
+          <p class="dateline" id="date"></p>
           <h1>七夜灯塔</h1>
           <p id="received-wish" hidden></p>
-          <p class="night" id="date"></p>
-          <p class="wish" id="note" aria-live="polite"></p>
-          <button class="primary" id="ignite">
-            <span aria-hidden="true">✦</span>
-            <span id="action">点亮今夜</span></button
-          ><button class="subtle" id="mode"></button
-          ><button class="subtle" id="reset-demo" hidden>重新试灯</button>
+          <div class="hero-actions">
+            <button class="primary" id="ignite">
+              <span aria-hidden="true">✦</span>
+              <span id="action">点亮今夜</span></button
+            ><button class="subtle" id="mode"></button
+            ><button class="subtle" id="reset-demo" hidden>重新试灯</button>
+          </div>
         </div>
         <div id="scene">
           <canvas
@@ -79,13 +75,22 @@
       </section>
       <footer>
         <div class="rail-title">
-          <span id="calendar-title">七夜日历</span><span id="count"></span>
+          <span id="calendar-title">十二月</span
+          ><span id="count" role="status"></span>
         </div>
         <nav id="days" aria-label="选择十二月的夜晚"></nav>
         <div class="footer-line">
-          <button id="audio-settings" aria-haspopup="dialog">
-            ♫　Lonely Christmas <small> / 陈奕迅</small></button
-          ><span id="tree-tip">轻触树身，散为星光</span>
+          <div class="sound-tools">
+            <button
+              id="audio-settings"
+              aria-label="音乐设置，陈奕迅 Lonely Christmas"
+              aria-haspopup="dialog"
+            >
+              ♫　Lonely Christmas
+            </button>
+            <button id="mute" aria-pressed="false">静音</button>
+          </div>
+          <button id="scatter-tree">散开圣诞树</button>
         </div>
       </footer>
     </main>
@@ -95,26 +100,20 @@
     <div id="mv-panel" hidden><div id="yt-player"></div></div>
     <dialog id="share-dialog" aria-labelledby="share-title">
       <div class="dialog-head">
-        <h2 id="share-title">把树送给朋友</h2>
+        <h2 id="share-title">分享这棵树</h2>
         <button data-close aria-label="关闭分享">×</button>
       </div>
-      <label for="greeting">写句祝福 <small>（选填）</small></label>
-      <textarea
-        rows="2"
-        maxlength="80"
-        id="greeting"
-        placeholder="愿这七盏灯，陪你走到平安夜。"
-      ></textarea>
-      <p>
-        生成链接时会上传树上所有照片的压缩副本。拿到链接的人可以看照片、读祝福，接着点灯。
+      <label for="greeting">祝福（选填）</label>
+      <textarea rows="2" maxlength="80" id="greeting"></textarea>
+      <p id="share-scope">
+        生成链接会上传全部照片的副本，持有链接的人均可查看。
       </p>
       <div class="share-actions">
-        <button class="primary" id="share-link">生成分享链接</button
-        ><button id="save-card">保存贺卡</button>
+        <button class="primary" id="share-link" aria-describedby="share-scope">
+          生成链接</button
+        ><button id="save-card">保存图片贺卡</button>
       </div>
-      <button id="save-web" class="subtle">
-        导出互动网页（含当前这组照片）
-      </button>
+      <button id="save-web" class="subtle">导出当前组网页</button>
       <input id="manual-link" aria-label="长按复制分享链接" readonly hidden />
       <p id="share-status" role="status"></p>
       <img id="card-preview" alt="可长按保存的圣诞贺卡" hidden />
@@ -124,10 +123,30 @@
         <h2 id="photos-title">挂上照片</h2>
         <button data-close aria-label="关闭">×</button>
       </div>
-      <p>可一次选择多张。照片先保存在此浏览器，生成分享链接后，朋友也能点开相框查看。</p>
-      <label class="file-label"
-        >选择照片<input id="photo-input" type="file" accept="image/*" multiple
-      /></label>
+      <div class="upload-actions">
+        <label class="file-label primary"
+          >选择照片（可多选）<input
+            id="photo-input"
+            type="file"
+            accept="image/*"
+            multiple
+        /></label>
+        <div class="info-wrap">
+          <button
+            type="button"
+            id="photo-info"
+            aria-label="照片保存范围"
+            aria-describedby="storage-tip"
+            aria-expanded="false"
+            aria-controls="storage-tip"
+          >
+            ⓘ
+          </button>
+          <span id="storage-tip" role="tooltip" hidden
+            >照片保存在此浏览器。生成分享链接时才会上传副本。</span
+          >
+        </div>
+      </div>
       <p id="photo-status" role="status"></p>
     </dialog>
     <dialog id="viewer" aria-label="照片大图">
@@ -138,7 +157,7 @@
       <img id="large-photo" alt="" />
       <div class="viewer-nav">
         <button id="prev">上一张</button
-        ><button id="remove-photo">移除挂件</button
+        ><button id="remove-photo">移除照片</button
         ><button id="next">下一张</button>
       </div>
     </dialog>
@@ -148,11 +167,9 @@
         <button data-close aria-label="关闭">×</button>
       </div>
       <p>陈奕迅 · Lonely Christmas（粤语）</p>
-      <p id="sound-info">
-        点灯时自动播放当晚片段。也可以选择本机的同版本录音。
-      </p>
+      <p id="sound-info" role="status"></p>
       <label class="file-label"
-        >选择本地音源<input type="file" accept="audio/*" id="audio-file"
+        >选择本地录音<input type="file" accept="audio/*" id="audio-file"
       /></label>
       <p id="file-info" role="status"></p>
       <p>
@@ -163,9 +180,20 @@
           >在网易云音乐听原曲 ↗</a
         >
       </p>
-      <button class="subtle" id="clear-audio" hidden>
-        移除所选文件，恢复默认音源
-      </button>
+      <button class="subtle" id="clear-audio" hidden>恢复默认音源</button>
+    </dialog>
+    <dialog
+      id="confirm-dialog"
+      role="alertdialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-effect"
+    >
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-effect"></p>
+      <form method="dialog" class="confirm-actions">
+        <button value="cancel" autofocus>取消</button>
+        <button id="confirm-action" value="confirm"></button>
+      </form>
     </dialog>
   </body>
 </html>

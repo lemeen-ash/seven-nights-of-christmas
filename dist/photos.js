@@ -287,6 +287,9 @@
     get("large-photo").removeAttribute("src");
     if (largeUrl) URL.revokeObjectURL(largeUrl);
     largeUrl = null;
+    if (document.activeElement === document.body) {
+      (frames[opened % pageSize]?.node || get("add-photo")).focus();
+    }
   });
   get("viewer").addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") showPhoto(opened - 1);
@@ -294,7 +297,15 @@
   });
   get("remove-photo").onclick = async () => {
     const item = photos[opened];
-    if (!item) return;
+    if (!item || item.gift) return;
+    if (
+      !(await window.beaconConfirm(
+        "移除这张照片？",
+        "将从此浏览器的树上移除，设备原图和已分享的副本会保留。",
+        "移除照片",
+      ))
+    )
+      return;
     get("remove-photo").disabled = true;
     try {
       await transact("readwrite", (s) => s.delete(item.id));

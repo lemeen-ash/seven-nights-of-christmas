@@ -144,16 +144,8 @@ header,
   gap: 12px;
 }
 header {
+  justify-content: flex-end;
   z-index: 2;
-}
-.brand {
-  font-size: 15px;
-  letter-spacing: 0.2em;
-}
-.mark {
-  color: #f3cb82;
-  font-size: 25px;
-  vertical-align: middle;
 }
 .tools button,
 #photo-group,
@@ -184,15 +176,11 @@ header {
 }
 .dateline {
   color: #edc98c;
+  font-size: 14px;
   display: flex;
   align-items: center;
   gap: 12px;
   font-family: Georgia, serif;
-}
-.dateline i {
-  height: 1px;
-  width: 34px;
-  background: #ddaf69;
 }
 h1 {
   font:
@@ -201,17 +189,6 @@ h1 {
     serif;
   letter-spacing: 0.08em;
   margin: 14px 0 18px;
-}
-.night {
-  color: #f3d699;
-  letter-spacing: 0.13em;
-  font-size: 14px;
-}
-.wish {
-  color: #d0dce7;
-  font-size: 15px;
-  min-height: 48px;
-  max-width: 26em;
 }
 .primary {
   border: 1px solid #f1c27a;
@@ -442,9 +419,6 @@ dialog::backdrop {
     font-size: 12px;
     padding: 8px 12px;
   }
-  .brand {
-    font-size: 13px;
-  }
   .hero {
     display: grid;
     grid-template-rows: auto minmax(315px, 1fr);
@@ -458,18 +432,9 @@ dialog::backdrop {
     font-size: 10px;
     margin: 4px 0;
   }
-  .dateline i {
-    width: 23px;
-  }
   h1 {
     font-size: clamp(41px, 10vw, 61px);
     margin: 4px 0;
-  }
-  .night,
-  .wish {
-    font-size: 12px;
-    margin: 4px 0;
-    min-height: 0;
   }
   .primary {
     padding: 6px 15px;
@@ -539,15 +504,23 @@ dialog::backdrop {
   margin-top: 16px;
 }
 .share-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+.share-actions > button {
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 6px;
+  font-size: 14px;
+  letter-spacing: normal;
 }
 #save-card {
   border: 1px solid #bfa782;
   background: #142a40;
   border-radius: 6px;
-  padding: 10px 19px;
+  padding: 10px 6px;
 }
 #card-preview {
   width: min(240px, 100%);
@@ -569,26 +542,156 @@ dialog::backdrop {
   .tools {
     gap: 4px;
   }
-  .brand {
-    letter-spacing: 0.05em;
-  }
 }
 @media (max-width: 355px) {
   header {
     gap: 4px;
   }
-  .brand,
   .tools button {
     white-space: nowrap;
   }
-  .brand {
-    letter-spacing: 0;
-    font-size: 12px;
-  }
-  .mark {
-    font-size: 20px;
-  }
   .tools button {
     padding: 7px 6px;
+  }
+}
+
+.hero-actions,
+.sound-tools,
+.upload-actions,
+.confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.hero-actions {
+  margin-top: clamp(18px, 3vh, 32px);
+}
+.hero-actions .primary,
+.tools button,
+.footer-line button {
+  min-height: 44px;
+}
+.dateline::before {
+  content: "";
+  width: 26px;
+  height: 1px;
+  background: currentColor;
+}
+.sound-tools {
+  gap: 3px;
+}
+.footer-line #mute {
+  border-left: 1px solid #ffffff38;
+  padding-inline: 12px;
+}
+.footer-line #scatter-tree {
+  padding-inline: 8px;
+}
+#tree-canvas {
+  cursor: pointer;
+}
+#share-scope,
+#confirm-effect {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #e4d5bd;
+}
+#share-scope {
+  margin: 14px 0;
+}
+.dialog-head {
+  margin-bottom: 18px;
+}
+.dialog-head button,
+.info-wrap button {
+  min-width: 44px;
+  min-height: 44px;
+}
+#photo-status:empty,
+#sound-info:empty {
+  display: none;
+}
+.upload-actions {
+  gap: 6px;
+}
+.upload-actions .file-label {
+  background: #edcea0;
+  color: #302211;
+}
+.info-wrap button {
+  border: 0;
+  background: transparent;
+  font-size: 21px;
+  color: #ddd7c7;
+}
+#storage-tip {
+  display: block;
+  width: min(236px, 70vw);
+  padding: 10px 13px;
+  border: 1px solid #98a5b6;
+  border-radius: 6px;
+  background: #203247;
+  font-size: 14px;
+}
+#photos-dialog {
+  overflow: visible;
+}
+.upload-actions {
+  position: relative;
+}
+.info-wrap {
+  position: static;
+}
+#storage-tip {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  left: 0;
+  max-width: 100%;
+  box-shadow: 0 8px 24px #06122066;
+}
+.confirm-actions {
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+.confirm-actions button {
+  min-height: 44px;
+  padding: 8px 16px;
+  color: #f5ecdf;
+  background: #23394c;
+  border: 1px solid #8a99a3;
+  border-radius: 5px;
+}
+#confirm-action {
+  background: #643d39;
+  border-color: #be8983;
+}
+#remove-photo {
+  border-color: transparent;
+  background: transparent;
+  color: #f2bdb8;
+}
+#confirm-title {
+  font:
+    24px "Songti SC",
+    "SimSun",
+    serif;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .dateline {
+    font-size: 13px;
+  }
+  .hero-actions {
+    margin-top: 14px;
+    gap: 5px;
+  }
+  .copy {
+    padding-top: 14px;
+  }
+  .footer-line {
+    gap: 4px;
+    font-size: 12px;
   }
 }

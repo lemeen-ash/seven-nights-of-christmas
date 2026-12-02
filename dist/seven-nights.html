@@ -173,16 +173,8 @@ header,
   gap: 12px;
 }
 header {
+  justify-content: flex-end;
   z-index: 2;
-}
-.brand {
-  font-size: 15px;
-  letter-spacing: 0.2em;
-}
-.mark {
-  color: #f3cb82;
-  font-size: 25px;
-  vertical-align: middle;
 }
 .tools button,
 #photo-group,
@@ -213,15 +205,11 @@ header {
 }
 .dateline {
   color: #edc98c;
+  font-size: 14px;
   display: flex;
   align-items: center;
   gap: 12px;
   font-family: Georgia, serif;
-}
-.dateline i {
-  height: 1px;
-  width: 34px;
-  background: #ddaf69;
 }
 h1 {
   font:
@@ -230,17 +218,6 @@ h1 {
     serif;
   letter-spacing: 0.08em;
   margin: 14px 0 18px;
-}
-.night {
-  color: #f3d699;
-  letter-spacing: 0.13em;
-  font-size: 14px;
-}
-.wish {
-  color: #d0dce7;
-  font-size: 15px;
-  min-height: 48px;
-  max-width: 26em;
 }
 .primary {
   border: 1px solid #f1c27a;
@@ -471,9 +448,6 @@ dialog::backdrop {
     font-size: 12px;
     padding: 8px 12px;
   }
-  .brand {
-    font-size: 13px;
-  }
   .hero {
     display: grid;
     grid-template-rows: auto minmax(315px, 1fr);
@@ -487,18 +461,9 @@ dialog::backdrop {
     font-size: 10px;
     margin: 4px 0;
   }
-  .dateline i {
-    width: 23px;
-  }
   h1 {
     font-size: clamp(41px, 10vw, 61px);
     margin: 4px 0;
-  }
-  .night,
-  .wish {
-    font-size: 12px;
-    margin: 4px 0;
-    min-height: 0;
   }
   .primary {
     padding: 6px 15px;
@@ -568,15 +533,23 @@ dialog::backdrop {
   margin-top: 16px;
 }
 .share-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+.share-actions > button {
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 6px;
+  font-size: 14px;
+  letter-spacing: normal;
 }
 #save-card {
   border: 1px solid #bfa782;
   background: #142a40;
   border-radius: 6px;
-  padding: 10px 19px;
+  padding: 10px 6px;
 }
 #card-preview {
   width: min(240px, 100%);
@@ -598,27 +571,157 @@ dialog::backdrop {
   .tools {
     gap: 4px;
   }
-  .brand {
-    letter-spacing: 0.05em;
-  }
 }
 @media (max-width: 355px) {
   header {
     gap: 4px;
   }
-  .brand,
   .tools button {
     white-space: nowrap;
   }
-  .brand {
-    letter-spacing: 0;
-    font-size: 12px;
-  }
-  .mark {
-    font-size: 20px;
-  }
   .tools button {
     padding: 7px 6px;
+  }
+}
+
+.hero-actions,
+.sound-tools,
+.upload-actions,
+.confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.hero-actions {
+  margin-top: clamp(18px, 3vh, 32px);
+}
+.hero-actions .primary,
+.tools button,
+.footer-line button {
+  min-height: 44px;
+}
+.dateline::before {
+  content: "";
+  width: 26px;
+  height: 1px;
+  background: currentColor;
+}
+.sound-tools {
+  gap: 3px;
+}
+.footer-line #mute {
+  border-left: 1px solid #ffffff38;
+  padding-inline: 12px;
+}
+.footer-line #scatter-tree {
+  padding-inline: 8px;
+}
+#tree-canvas {
+  cursor: pointer;
+}
+#share-scope,
+#confirm-effect {
+  font-size: 14px;
+  line-height: 1.65;
+  color: #e4d5bd;
+}
+#share-scope {
+  margin: 14px 0;
+}
+.dialog-head {
+  margin-bottom: 18px;
+}
+.dialog-head button,
+.info-wrap button {
+  min-width: 44px;
+  min-height: 44px;
+}
+#photo-status:empty,
+#sound-info:empty {
+  display: none;
+}
+.upload-actions {
+  gap: 6px;
+}
+.upload-actions .file-label {
+  background: #edcea0;
+  color: #302211;
+}
+.info-wrap button {
+  border: 0;
+  background: transparent;
+  font-size: 21px;
+  color: #ddd7c7;
+}
+#storage-tip {
+  display: block;
+  width: min(236px, 70vw);
+  padding: 10px 13px;
+  border: 1px solid #98a5b6;
+  border-radius: 6px;
+  background: #203247;
+  font-size: 14px;
+}
+#photos-dialog {
+  overflow: visible;
+}
+.upload-actions {
+  position: relative;
+}
+.info-wrap {
+  position: static;
+}
+#storage-tip {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  left: 0;
+  max-width: 100%;
+  box-shadow: 0 8px 24px #06122066;
+}
+.confirm-actions {
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+.confirm-actions button {
+  min-height: 44px;
+  padding: 8px 16px;
+  color: #f5ecdf;
+  background: #23394c;
+  border: 1px solid #8a99a3;
+  border-radius: 5px;
+}
+#confirm-action {
+  background: #643d39;
+  border-color: #be8983;
+}
+#remove-photo {
+  border-color: transparent;
+  background: transparent;
+  color: #f2bdb8;
+}
+#confirm-title {
+  font:
+    24px "Songti SC",
+    "SimSun",
+    serif;
+  margin: 0;
+}
+@media (max-width: 720px) {
+  .dateline {
+    font-size: 13px;
+  }
+  .hero-actions {
+    margin-top: 14px;
+    gap: 5px;
+  }
+  .copy {
+    padding-top: 14px;
+  }
+  .footer-line {
+    gap: 4px;
+    font-size: 12px;
   }
 }
 </style>
@@ -633,27 +736,23 @@ dialog::backdrop {
       </div>
       <div class="snowfall" id="snowfall" aria-hidden="true"></div>
       <header>
-        <div class="brand">
-          <span class="mark" aria-hidden="true">✧</span> 七夜灯塔
-        </div>
         <div class="tools">
-          <button id="add-photo">＋ 挂上照片</button
-          ><button id="mute" aria-pressed="false">静音</button>
-          <button id="open-share" aria-haspopup="dialog">分享</button>
+          <button id="add-photo" aria-haspopup="dialog">挂上照片</button>
+          <button id="open-share" aria-haspopup="dialog">分享这棵树</button>
         </div>
       </header>
       <section class="hero">
         <div class="copy">
-          <p class="dateline"><i></i> DECEMBER 18 — 24</p>
+          <p class="dateline" id="date"></p>
           <h1>七夜灯塔</h1>
           <p id="received-wish" hidden></p>
-          <p class="night" id="date"></p>
-          <p class="wish" id="note" aria-live="polite"></p>
-          <button class="primary" id="ignite">
-            <span aria-hidden="true">✦</span>
-            <span id="action">点亮今夜</span></button
-          ><button class="subtle" id="mode"></button
-          ><button class="subtle" id="reset-demo" hidden>重新试灯</button>
+          <div class="hero-actions">
+            <button class="primary" id="ignite">
+              <span aria-hidden="true">✦</span>
+              <span id="action">点亮今夜</span></button
+            ><button class="subtle" id="mode"></button
+            ><button class="subtle" id="reset-demo" hidden>重新试灯</button>
+          </div>
         </div>
         <div id="scene">
           <canvas
@@ -668,13 +767,22 @@ dialog::backdrop {
       </section>
       <footer>
         <div class="rail-title">
-          <span id="calendar-title">七夜日历</span><span id="count"></span>
+          <span id="calendar-title">十二月</span
+          ><span id="count" role="status"></span>
         </div>
         <nav id="days" aria-label="选择十二月的夜晚"></nav>
         <div class="footer-line">
-          <button id="audio-settings" aria-haspopup="dialog">
-            ♫　Lonely Christmas <small> / 陈奕迅</small></button
-          ><span id="tree-tip">轻触树身，散为星光</span>
+          <div class="sound-tools">
+            <button
+              id="audio-settings"
+              aria-label="音乐设置，陈奕迅 Lonely Christmas"
+              aria-haspopup="dialog"
+            >
+              ♫　Lonely Christmas
+            </button>
+            <button id="mute" aria-pressed="false">静音</button>
+          </div>
+          <button id="scatter-tree">散开圣诞树</button>
         </div>
       </footer>
     </main>
@@ -684,26 +792,20 @@ dialog::backdrop {
     <div id="mv-panel" hidden><div id="yt-player"></div></div>
     <dialog id="share-dialog" aria-labelledby="share-title">
       <div class="dialog-head">
-        <h2 id="share-title">把树送给朋友</h2>
+        <h2 id="share-title">分享这棵树</h2>
         <button data-close aria-label="关闭分享">×</button>
       </div>
-      <label for="greeting">写句祝福 <small>（选填）</small></label>
-      <textarea
-        rows="2"
-        maxlength="80"
-        id="greeting"
-        placeholder="愿这七盏灯，陪你走到平安夜。"
-      ></textarea>
-      <p>
-        生成链接时会上传树上所有照片的压缩副本。拿到链接的人可以看照片、读祝福，接着点灯。
+      <label for="greeting">祝福（选填）</label>
+      <textarea rows="2" maxlength="80" id="greeting"></textarea>
+      <p id="share-scope">
+        生成链接会上传全部照片的副本，持有链接的人均可查看。
       </p>
       <div class="share-actions">
-        <button class="primary" id="share-link">生成分享链接</button
-        ><button id="save-card">保存贺卡</button>
+        <button class="primary" id="share-link" aria-describedby="share-scope">
+          生成链接</button
+        ><button id="save-card">保存图片贺卡</button>
       </div>
-      <button id="save-web" class="subtle">
-        导出互动网页（含当前这组照片）
-      </button>
+      <button id="save-web" class="subtle">导出当前组网页</button>
       <input id="manual-link" aria-label="长按复制分享链接" readonly hidden />
       <p id="share-status" role="status"></p>
       <img id="card-preview" alt="可长按保存的圣诞贺卡" hidden />
@@ -713,10 +815,30 @@ dialog::backdrop {
         <h2 id="photos-title">挂上照片</h2>
         <button data-close aria-label="关闭">×</button>
       </div>
-      <p>可一次选择多张。照片先保存在此浏览器，生成分享链接后，朋友也能点开相框查看。</p>
-      <label class="file-label"
-        >选择照片<input id="photo-input" type="file" accept="image/*" multiple
-      /></label>
+      <div class="upload-actions">
+        <label class="file-label primary"
+          >选择照片（可多选）<input
+            id="photo-input"
+            type="file"
+            accept="image/*"
+            multiple
+        /></label>
+        <div class="info-wrap">
+          <button
+            type="button"
+            id="photo-info"
+            aria-label="照片保存范围"
+            aria-describedby="storage-tip"
+            aria-expanded="false"
+            aria-controls="storage-tip"
+          >
+            ⓘ
+          </button>
+          <span id="storage-tip" role="tooltip" hidden
+            >照片保存在此浏览器。生成分享链接时才会上传副本。</span
+          >
+        </div>
+      </div>
       <p id="photo-status" role="status"></p>
     </dialog>
     <dialog id="viewer" aria-label="照片大图">
@@ -727,7 +849,7 @@ dialog::backdrop {
       <img id="large-photo" alt="" />
       <div class="viewer-nav">
         <button id="prev">上一张</button
-        ><button id="remove-photo">移除挂件</button
+        ><button id="remove-photo">移除照片</button
         ><button id="next">下一张</button>
       </div>
     </dialog>
@@ -737,11 +859,9 @@ dialog::backdrop {
         <button data-close aria-label="关闭">×</button>
       </div>
       <p>陈奕迅 · Lonely Christmas（粤语）</p>
-      <p id="sound-info">
-        点灯时自动播放当晚片段。也可以选择本机的同版本录音。
-      </p>
+      <p id="sound-info" role="status"></p>
       <label class="file-label"
-        >选择本地音源<input type="file" accept="audio/*" id="audio-file"
+        >选择本地录音<input type="file" accept="audio/*" id="audio-file"
       /></label>
       <p id="file-info" role="status"></p>
       <p>
@@ -752,9 +872,20 @@ dialog::backdrop {
           >在网易云音乐听原曲 ↗</a
         >
       </p>
-      <button class="subtle" id="clear-audio" hidden>
-        移除所选文件，恢复默认音源
-      </button>
+      <button class="subtle" id="clear-audio" hidden>恢复默认音源</button>
+    </dialog>
+    <dialog
+      id="confirm-dialog"
+      role="alertdialog"
+      aria-labelledby="confirm-title"
+      aria-describedby="confirm-effect"
+    >
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-effect"></p>
+      <form method="dialog" class="confirm-actions">
+        <button value="cancel" autofocus>取消</button>
+        <button id="confirm-action" value="confirm"></button>
+      </form>
     </dialog>
   <script>/*
  * lerp and damp below are from three.js r160, src/math/MathUtils.js.
@@ -1999,6 +2130,9 @@ dialog::backdrop {
     get("large-photo").removeAttribute("src");
     if (largeUrl) URL.revokeObjectURL(largeUrl);
     largeUrl = null;
+    if (document.activeElement === document.body) {
+      (frames[opened % pageSize]?.node || get("add-photo")).focus();
+    }
   });
   get("viewer").addEventListener("keydown", (e) => {
     if (e.key === "ArrowLeft") showPhoto(opened - 1);
@@ -2006,7 +2140,15 @@ dialog::backdrop {
   });
   get("remove-photo").onclick = async () => {
     const item = photos[opened];
-    if (!item) return;
+    if (!item || item.gift) return;
+    if (
+      !(await window.beaconConfirm(
+        "移除这张照片？",
+        "将从此浏览器的树上移除，设备原图和已分享的副本会保留。",
+        "移除照片",
+      ))
+    )
+      return;
     get("remove-photo").disabled = true;
     try {
       await transact("readwrite", (s) => s.delete(item.id));
@@ -2154,15 +2296,6 @@ dialog::backdrop {
   reducedSnow.addEventListener("change", scatterSnow);
   narrowSnow.addEventListener("change", scatterSnow);
   scatterSnow();
-  const wishes = [
-    "雪落在松针上，第一盏灯为你而亮。",
-    "小铃铛亮了。愿你回家时，总有一扇窗亮着。",
-    "把一枚松果，留给路过的小松鼠。",
-    "把惦记系在红丝带上，送给远方的人。",
-    "一封冬日来信，落在发光的枝头。",
-    "让这盏小灯陪你走过长夜。",
-    "星光亮到树梢。平安夜快乐。",
-  ];
   const read = (key) => {
     try {
       return localStorage.getItem(key);
@@ -2246,23 +2379,19 @@ dialog::backdrop {
       " 日　/　第" +
       "一二三四五六七"[selected] +
       "夜";
-    if (upcoming) get("date").textContent = "12 月 18 日 · 第一夜开灯";
-    get("note").textContent = upcoming
-      ? "12 月 18 日起，每天自动亮一盏。现在可以提前试灯。"
-      : lit.has(selected)
-        ? wishes[selected]
-        : "点亮一盏灯，听这一夜的音乐。";
+    if (upcoming) get("date").textContent = "12 月 18 日开灯";
     get("action").textContent = upcoming
-      ? "提前试灯"
+      ? "提前点亮第一夜"
       : !demo
-        ? "听这一夜"
+        ? "播放当晚音乐"
         : !lit.has(selected)
-          ? "提前点灯"
+          ? "点亮这一夜"
           : firstUnlit() !== undefined
             ? "点亮下一夜"
-            : "重听这一夜";
-    get("calendar-title").textContent = demo ? "提前试灯" : "平安夜倒数";
-    get("count").textContent = "已点亮　" + lit.size + " / 7";
+            : "重听当晚音乐";
+    get("calendar-title").textContent = demo ? "十二月 · 试灯" : "十二月";
+    const count = "已点亮 " + lit.size + " / 7";
+    if (get("count").textContent !== count) get("count").textContent = count;
     get("mode").textContent = demo
       ? "返回正式日历"
       : upcoming
@@ -2344,8 +2473,17 @@ dialog::backdrop {
     sync();
     render();
   };
-  get("reset-demo").onclick = () => {
+  get("scatter-tree").onclick = () => window.beaconTree.scatter();
+  get("reset-demo").onclick = async () => {
     if (demo && lit.size === 7) {
+      if (
+        !(await window.beaconConfirm(
+          "重新试灯？",
+          "本轮七盏灯将熄灭，正式日历和照片会保留。",
+          "重新试灯",
+        ))
+      )
+        return;
       window.beaconSound.stop();
       pendingFinal = false;
       lit.clear();
@@ -2390,8 +2528,7 @@ dialog::backdrop {
       window.beaconNotice(d.reason);
       get("sound-info").textContent = d.reason;
     }
-    if (d.state === "ended")
-      get("sound-info").textContent = "当晚片段已结束。点亮过的日期可以重听。";
+    if (d.state === "ended") get("sound-info").textContent = "当晚片段已结束。";
   });
   get("audio-settings").onclick = () => get("audio-dialog").showModal();
   get("choose-sound").onclick = get("audio-settings").onclick;
@@ -2425,6 +2562,14 @@ dialog::backdrop {
     })
     .catch(() => {});
   get("clear-audio").onclick = async () => {
+    if (
+      !(await window.beaconConfirm(
+        "恢复默认音源？",
+        "将移除此浏览器保存的录音副本，设备中的原文件会保留。",
+        "恢复音源",
+      ))
+    )
+      return;
     try {
       await storedTrack((s) => s.delete("recording"), "readwrite");
     } catch {
@@ -2436,6 +2581,7 @@ dialog::backdrop {
     get("file-info").textContent = defaultSource;
     get("clear-audio").hidden = true;
     get("audio-file").value = "";
+    get("audio-file").focus();
   };
   get("audio-file").onchange = async (e) => {
     const file = e.target.files[0];
@@ -2454,6 +2600,51 @@ dialog::backdrop {
       window.beaconNotice("本次可播放，浏览器空间不足，未保存音源。");
     }
   };
+  window.beaconConfirm = (title, consequence, action) => {
+    const dialog = get("confirm-dialog");
+    get("confirm-title").textContent = title;
+    get("confirm-effect").textContent = consequence;
+    get("confirm-action").textContent = action;
+    dialog.returnValue = "cancel";
+    return new Promise((resolve) => {
+      dialog.addEventListener(
+        "close",
+        () => resolve(dialog.returnValue === "confirm"),
+        { once: true },
+      );
+      dialog.showModal();
+    });
+  };
+  const info = get("photo-info");
+  const wrap = info.parentElement;
+  let pinned = false;
+  function showTip(open) {
+    get("storage-tip").hidden = !open;
+    info.setAttribute("aria-expanded", String(open));
+  }
+  function dismissTip() {
+    pinned = false;
+    showTip(false);
+  }
+  info.onfocus = () => showTip(true);
+  info.onblur = dismissTip;
+  wrap.onpointerenter = (e) => {
+    if (e.pointerType === "mouse") showTip(true);
+  };
+  wrap.onpointerleave = () => {
+    if (!pinned && document.activeElement !== info) showTip(false);
+  };
+  info.onclick = () => {
+    pinned = !pinned;
+    showTip(pinned);
+  };
+  get("photos-dialog").addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !get("storage-tip").hidden) {
+      e.preventDefault();
+      dismissTip();
+    }
+  });
+  get("photos-dialog").addEventListener("close", dismissTip);
   for (const btn of document.querySelectorAll("[data-close]"))
     btn.onclick = () => btn.closest("dialog").close();
   window.beaconTree.init();
@@ -2546,10 +2737,7 @@ dialog::backdrop {
       link.download = "七夜灯塔.html";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      status.textContent =
-        "可把下载的 HTML 发给朋友，用浏览器打开。内含 " +
-        photos.length +
-        " 张照片和当前灯光。";
+      status.textContent = "网页已导出，含 " + photos.length + " 张照片。";
     } catch {
       status.textContent = "网页导出失败，请重试或改为保存图片贺卡。";
     } finally {
@@ -2568,14 +2756,13 @@ dialog::backdrop {
   function resetLink() {
     preparedUrl = "";
     manualLink.hidden = true;
-    shareButton.textContent = "生成分享链接";
+    shareButton.textContent = "生成链接";
   }
   greeting.addEventListener("input", resetLink);
   dialog.addEventListener("close", resetLink);
   if (location.protocol === "file:") {
     shareButton.hidden = true;
-    dialog.querySelector(".share-actions").previousElementSibling.textContent =
-      "把收到的 HTML 文件转发给朋友，即可分享其中的照片。也可以保存一张图片贺卡。";
+    el("share-scope").textContent = "转发此网页文件会一并分享内含的照片。";
   }
   shareButton.onclick = async () => {
     if (preparedUrl) {
@@ -2617,10 +2804,7 @@ dialog::backdrop {
       preparedUrl = manualLink.value = url.href;
       manualLink.hidden = false;
       shareButton.textContent = navigator.share ? "转发给朋友" : "复制链接";
-      status.textContent =
-        "链接已生成，内含 " +
-        photos.length +
-        " 张照片。之后修改树上的照片，可以生成新链接。";
+      status.textContent = "链接已生成，内含 " + photos.length + " 张照片。";
     } catch (error) {
       status.textContent =
         error instanceof RangeError
@@ -2762,7 +2946,7 @@ dialog::backdrop {
       link.href = lastImage;
       link.download = "七夜灯塔-圣诞贺卡.jpg";
       link.click();
-      status.textContent = "贺卡已生成。手机也可以长按下图保存或转发。";
+      status.textContent = "图片贺卡已生成。";
     } catch {
       status.textContent = "图片生成失败，请稍后重试。";
     } finally {

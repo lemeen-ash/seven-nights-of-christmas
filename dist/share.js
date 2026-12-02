@@ -51,10 +51,7 @@
       link.download = "七夜灯塔.html";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      status.textContent =
-        "可把下载的 HTML 发给朋友，用浏览器打开。内含 " +
-        photos.length +
-        " 张照片和当前灯光。";
+      status.textContent = "网页已导出，含 " + photos.length + " 张照片。";
     } catch {
       status.textContent = "网页导出失败，请重试或改为保存图片贺卡。";
     } finally {
@@ -73,14 +70,13 @@
   function resetLink() {
     preparedUrl = "";
     manualLink.hidden = true;
-    shareButton.textContent = "生成分享链接";
+    shareButton.textContent = "生成链接";
   }
   greeting.addEventListener("input", resetLink);
   dialog.addEventListener("close", resetLink);
   if (location.protocol === "file:") {
     shareButton.hidden = true;
-    dialog.querySelector(".share-actions").previousElementSibling.textContent =
-      "把收到的 HTML 文件转发给朋友，即可分享其中的照片。也可以保存一张图片贺卡。";
+    el("share-scope").textContent = "转发此网页文件会一并分享内含的照片。";
   }
   shareButton.onclick = async () => {
     if (preparedUrl) {
@@ -122,10 +118,7 @@
       preparedUrl = manualLink.value = url.href;
       manualLink.hidden = false;
       shareButton.textContent = navigator.share ? "转发给朋友" : "复制链接";
-      status.textContent =
-        "链接已生成，内含 " +
-        photos.length +
-        " 张照片。之后修改树上的照片，可以生成新链接。";
+      status.textContent = "链接已生成，内含 " + photos.length + " 张照片。";
     } catch (error) {
       status.textContent =
         error instanceof RangeError
@@ -267,7 +260,7 @@
       link.href = lastImage;
       link.download = "七夜灯塔-圣诞贺卡.jpg";
       link.click();
-      status.textContent = "贺卡已生成。手机也可以长按下图保存或转发。";
+      status.textContent = "图片贺卡已生成。";
     } catch {
       status.textContent = "图片生成失败，请稍后重试。";
     } finally {
