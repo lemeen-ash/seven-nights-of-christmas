@@ -1,6 +1,18 @@
 // build_worker.py prepends the same public assets used by the local preview.
 const limit = 12 * 1024 * 1024;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+// The shorter spelling retains every bit of the original private invitation ID.
+function invitationPath(id) {
+  const bytes = id.replaceAll("-", "").match(/../g).map(pair => parseInt(pair, 16));
+  return "/" + btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+function invitationId(path) {
+  if (!/^\/[A-Za-z0-9_-]{22}$/.test(path)) return null;
+  const bytes = atob(path.slice(1).replaceAll("-", "+").replaceAll("_", "/") + "==");
+  const hex = Array.from(bytes, c => c.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+  const id = hex.replace(/^(\w{8})(\w{4})(\w{4})(\w{4})(\w{12})$/, "$1-$2-$3-$4-$5");
+  return uuid.test(id) && invitationPath(id) === path ? id : null;
+}
 const privateHeaders = {
   "Cache-Control": "private, no-store",
   "Referrer-Policy": "no-referrer",
@@ -64,7 +76,7 @@ async function saveGift(request, env) {
     photos: data.photos.map(({ image, ratio }) => ({ image, ratio })),
   }).replace(/</g, "\\u003c");
   await env.BUCKET.put("gifts/" + id, payload);
-  return Response.json({ id }, { status: 201, headers: privateHeaders });
+  return Response.json({ id, path: invitationPath(id) }, { status: 201, headers: privateHeaders });
 }
 
 export default {
@@ -76,18 +88,20 @@ export default {
     }
     if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405 });
     const head = request.method === "HEAD";
-    const path = url.pathname === "/" ? "/index.html" : url.pathname;
+    const compactId = invitationId(url.pathname);
+    const path = compactId || url.pathname === "/" ? "/index.html" : url.pathname === "/tree" ? "/calendar.html" : url.pathname;
     if (!Object.hasOwn(assets, path)) return new Response(null, { status: 404 });
-    if (!["/index.html", "/calendar.html"].includes(path) || !url.searchParams.has("gift")) return asset(path, head);
-    const id = url.searchParams.get("gift");
+    if (!compactId && (!["/index.html", "/calendar.html"].includes(path) || !url.searchParams.has("gift"))) return asset(path, head);
+    const id = compactId || url.searchParams.get("gift");
     let object;
     try { if (uuid.test(id)) object = await env.BUCKET.get("gifts/" + id); }
     catch { return new Response("照片暂时未能加载，请稍后刷新。", { status: 503, headers: privateHeaders }); }
     const headers = { ...privateHeaders, "Content-Type": "text/html; charset=utf-8" };
     if (!object) return new Response(head ? null : '<meta charset="utf-8"><meta name="viewport" content="width=device-width"><p>找不到这棵分享的树，请朋友重新发送完整链接。</p><a href="/">打开七夜灯塔</a>', { status: 404, headers });
     if (head) return new Response(null, { headers });
-    const page = await asset(path).text();
     const payload = await object.text();
+    const calendarGift = compactId && JSON.parse(payload).edition === "calendar";
+    const page = await asset(calendarGift ? "/calendar.html" : path).text();
     return new Response(page.replace("</head>", () => '<script id="gift-data" type="application/json">' + payload + '</script></head>'), { headers });
   }
 };

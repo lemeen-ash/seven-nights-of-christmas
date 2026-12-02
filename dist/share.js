@@ -1,10 +1,12 @@
 (() => {
   const el = (id) => document.getElementById(id);
   const calendarOnly = window.beaconCalendarOnly;
-  const homepage = new URL(
-    calendarOnly ? "calendar.html" : "./",
-    document.querySelector('link[rel="canonical"]').href,
-  ).href;
+  const publishedOrigin =
+    /^https:$/.test(location.protocol) &&
+    !["localhost", "127.0.0.1"].includes(location.hostname)
+      ? location.origin
+      : document.querySelector('link[rel="canonical"]').href;
+  const homepage = new URL(calendarOnly ? "/tree" : "/", publishedOrigin).href;
   const incoming = (
     new URLSearchParams(location.hash.slice(1)).get("wish") ||
     window.beaconGift?.wish ||
@@ -56,13 +58,18 @@
         lights,
         wish: greeting.value.trim(),
       }).replace(/</g, "\\u003c");
-      const html = template.replace(
-        "<!--gift-payload-->",
-        () =>
-          '<script id="gift-data" type="application/json">' +
-          payload +
-          "<\/script>",
-      );
+      const html = template
+        .replace(
+          /(<link\s+rel="canonical"\s+href=")[^"]+/,
+          (_, prefix) => prefix + homepage,
+        )
+        .replace(
+          "<!--gift-payload-->",
+          () =>
+            '<script id="gift-data" type="application/json">' +
+            payload +
+            "<\/script>",
+        );
       const url = URL.createObjectURL(
         new Blob([html], { type: "text/html;charset=utf-8" }),
       );
@@ -148,10 +155,10 @@
       });
       if (response.status === 413) throw new RangeError();
       if (!response.ok) throw Error("save");
-      const { id } = await response.json();
+      const { id, path } = await response.json();
       if (!dialog.open) return;
-      const url = new URL(homepage);
-      url.searchParams.set("gift", id);
+      const url = new URL(path || homepage, homepage);
+      if (!path) url.searchParams.set("gift", id);
       preparedUrl = manualLink.value = url.href;
       manualLink.hidden = false;
       shareButton.textContent = navigator.share ? "转发给朋友" : "复制链接";
@@ -228,10 +235,7 @@
     ctx.restore();
   }
   async function postcard() {
-    const [background, qr] = await Promise.all([
-      imageAt("valley.webp"),
-      imageAt(calendarOnly ? "calendar-qr.png" : "invitation-qr.png"),
-    ]);
+    const background = await imageAt("valley.webp");
     const canvas = document.createElement("canvas");
     canvas.width = 960;
     canvas.height = 1280;
@@ -270,7 +274,26 @@
     lines(ctx, message, 630).forEach((line, i) =>
       ctx.fillText(line, 54, 1080 + i * 40),
     );
-    ctx.drawImage(qr, 730, 1032, 184, 184);
+    const qr = qrcode(0, "M");
+    qr.addData(preparedUrl || homepage);
+    qr.make();
+    const modules = qr.getModuleCount(),
+      cell = Math.floor(184 / (modules + 8));
+    const inset = Math.floor((184 - modules * cell) / 2);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(730, 1032, 184, 184);
+    ctx.fillStyle = "#172439";
+    for (let row = 0; row < modules; row++) {
+      for (let col = 0; col < modules; col++) {
+        if (qr.isDark(row, col))
+          ctx.fillRect(
+            730 + inset + col * cell,
+            1032 + inset + row * cell,
+            cell,
+            cell,
+          );
+      }
+    }
     ctx.fillStyle = "#324154";
     ctx.font = "22px SimSun, serif";
     ctx.textAlign = "center";

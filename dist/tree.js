@@ -76,11 +76,27 @@
   const frameEvent = new Event("beacon-frame");
   let letters = "",
     letterMask,
-    letterBlend = 0;
+    letterBlend = 0,
+    letterStill;
+  const inkLights = [];
+  function makeInkLight(core, rim) {
+    const sprite = document.createElement("canvas");
+    sprite.width = sprite.height = 24;
+    const c = sprite.getContext("2d");
+    const glow = c.createRadialGradient(12, 12, 0, 12, 12, 12);
+    glow.addColorStop(0, core);
+    glow.addColorStop(0.22, core);
+    glow.addColorStop(0.49, rim);
+    glow.addColorStop(1, "#cdd9ec00");
+    c.fillStyle = glow;
+    c.fillRect(0, 0, 24, 24);
+    return sprite;
+  }
   // Sample the ink itself, including the thin strokes of the italic capitals.
   // Store destinations in font coordinates so a resize preserves each assignment.
   function mapLetters() {
     letterMask = null;
+    letterStill = null;
     if (!letters || !particles.length) return;
     const mask = document.createElement("canvas");
     const ink = mask.getContext("2d", { willReadFrequently: true });
@@ -114,16 +130,31 @@
       height: mask.height,
       inkArea: points.length,
     };
+    const destinations = [];
     particles.forEach((p, i) => {
       const index = Math.floor(((i + 0.5) * points.length) / particles.length);
       const pixel = points[index];
-      p.letterX =
-        (pixel % mask.width) + 0.5 + 0.35 * Math.sin(p.phase) - mask.width / 2;
-      p.letterY =
-        Math.floor(pixel / mask.width) +
-        0.5 +
-        0.35 * Math.cos(p.phase) -
-        mask.height / 2;
+      destinations.push({
+        x: (pixel % mask.width) + 0.5 - mask.width / 2,
+        y: Math.floor(pixel / mask.width) + 0.5 - mask.height / 2,
+      });
+    });
+    // Match little groups of boughs to nearby strokes, keeping the outward
+    // motion coherent without forcing all the grains along parallel tracks.
+    const boughs = [...particles].sort((a, b) => a.x - b.x);
+    destinations.sort((a, b) => a.x - b.x);
+    for (let start = 0; start < boughs.length; start += 48) {
+      const group = boughs.slice(start, start + 48).sort((a, b) => b.y - a.y);
+      const strokes = destinations
+        .slice(start, start + 48)
+        .sort((a, b) => a.y - b.y);
+      group.forEach((p, i) => {
+        p.letterX = strokes[i].x + 0.4 * Math.sin(p.phase);
+        p.letterY = strokes[i].y + 0.4 * Math.cos(p.phase);
+      });
+    }
+    particles.forEach((p) => {
+      p.inkLight = p.phase < 1.5 ? 2 : p.phase < 4.8 ? 1 : 0;
     });
   }
   function setLetters(value) {
@@ -251,8 +282,8 @@
       scaleY = height / texture.naturalHeight;
     const letterScale = letterMask
       ? Math.min(
-          (w * 0.86) / letterMask.width,
-          (height * 0.51) / letterMask.height,
+          (w * 0.79) / letterMask.width,
+          (height * 0.43) / letterMask.height,
         )
       : 0;
     const letterSize = letterMask
@@ -266,23 +297,68 @@
           ),
         )
       : 1;
+    const writing =
+      letterMask && scatterAt > finaleAt && time >= scatterAt && spread > 0;
+    const baseline = foot - height * 0.56;
+    const settled = writing && letterBlend > 0.998;
+    if (settled && letterStill) {
+      target.drawImage(letterStill, 0, 0, w, h);
+      return;
+    }
+    let brush = target;
+    if (settled) {
+      letterStill = document.createElement("canvas");
+      letterStill.width = canvas.width;
+      letterStill.height = canvas.height;
+      brush = letterStill.getContext("2d");
+      brush.scale(ratio, ratio);
+    }
     for (const p of particles) {
       const flight = 1 - ease((intro - p.y * 0.54 - p.appearing) / 0.3);
       if (flight > 0.996 && p.appearing > 0.015) continue;
       const amount = Math.max(spread, flight);
       let [x, y] = drift(p, amount);
-      if (letterBlend) {
-        x = lerp(x, cx + p.letterX * letterScale, letterBlend);
-        y = lerp(
-          y,
-          foot - height * 0.53 + p.letterY * letterScale,
-          letterBlend,
-        );
+      if (writing) {
+        const progress = settled
+          ? 1
+          : ease(
+              clamp(
+                spread * 1.13 - 0.13 * (0.5 + p.letterX / letterMask.width),
+              ),
+            );
+        const bend = Math.sin(progress * Math.PI);
+        const [homeX, homeY] = project(p);
+        x =
+          lerp(homeX, cx + p.letterX * letterScale, progress) +
+          bend *
+            radius *
+            (0.13 * Math.sin(p.y * TAU + progress * 2) +
+              0.055 * Math.sin(p.phase));
+        y =
+          lerp(homeY, baseline + p.letterY * letterScale, progress) -
+          bend * height * (0.065 + 0.035 * Math.cos(p.phase));
       }
       const shrink = 1 - 0.87 * amount;
       const tileW = p.sw * scaleX * shrink + 0.25,
         tileH = p.sh * scaleY * shrink + 0.25;
-      if (amount < 0.52) {
+      if (writing && (amount >= 0.52 || settled)) {
+        const diameter = lerp(
+          Math.max(1.6, Math.min(tileW, tileH)),
+          letterSize * (2.5 + 0.65 * Math.cos(p.phase)),
+          letterBlend,
+        );
+        brush.drawImage(
+          inkLights[p.inkLight],
+          x - diameter / 2,
+          y - diameter / 2,
+          diameter,
+          diameter,
+        );
+        if (p.phase < 0.045) {
+          const r = diameter * 2;
+          brush.drawImage(halo, x - r, y - r, r * 2, r * 2);
+        }
+      } else if (amount < 0.52) {
         target.drawImage(
           texture,
           p.px,
@@ -295,28 +371,15 @@
           tileH,
         );
       } else {
-        target.fillStyle =
-          letterBlend > 0.45
-            ? p.phase < 1
-              ? "#fff7d9"
-              : p.phase < 3.3
-                ? "#ffe1a0"
-                : "#edbd7e"
-            : p.color;
-        const size = lerp(
-          Math.max(0.85, Math.min(tileW, tileH)),
-          letterSize,
-          letterBlend,
-        );
+        target.fillStyle = p.color;
+        const size = Math.max(0.85, Math.min(tileW, tileH));
         target.fillRect(x - size / 2, y - size / 2, size, size);
-        if (letterBlend > 0.9 && p.phase < 0.06) {
-          const glow = size * 5;
-          target.drawImage(halo, x - glow, y - glow, glow * 2, glow * 2);
-        }
       }
     }
+    if (settled) target.drawImage(letterStill, 0, 0, w, h);
   }
   function resize() {
+    letterStill = null;
     const box = scene.getBoundingClientRect();
     if (!box.width || !box.height) return;
     w = box.width;
@@ -722,6 +785,11 @@
     canvas = document.querySelector("#tree-canvas");
     ctx = canvas.getContext("2d");
     halo = createHalo();
+    inkLights.push(
+      makeInkLight("#dee9f4", "#a7bfdf85"),
+      makeInkLight("#f4e6cf", "#d9c39c91"),
+      makeInkLight("#ffdf9c", "#e6b06c9a"),
+    );
     generate();
     if (texture.complete && texture.naturalWidth) sampleTexture();
     else texture.addEventListener("load", sampleTexture, { once: true });
