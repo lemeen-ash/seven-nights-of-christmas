@@ -69,107 +69,64 @@
     spread = 0,
     starAlpha = 0;
   const particles = [],
-    sparks = [],
+    texture = document.getElementById("fir-texture"),
     flakes = [],
     dust = [],
     ornaments = [],
     photoSlots = new Map();
   const frameEvent = new Event("beacon-frame");
-  function add(x, y, z, size, color, spark = false) {
-    const angle = random() * TAU,
-      distance = 0.15 + random() * 0.52;
-    const p = {
-      x,
-      y,
-      z,
-      size,
-      color,
-      phase: random() * TAU,
-      sx: 0.5 + Math.cos(angle) * distance,
-      sy: 0.48 + Math.sin(angle) * distance,
-      twist: (random() - 0.5) * 1.8,
-      appearing: random() * 0.15,
-    };
-    particles.push(p);
-    if (spark) sparks.push(p);
+  // Each particle owns one textured patch of the photographed boughs. Resting
+  // patches share the same projection as their assembled, cached raster.
+  function sampleTexture() {
+    if (!texture.naturalWidth) return;
+    const cols = mobile ? 63 : 86;
+    const rows = Math.round(
+      (cols * texture.naturalHeight) / texture.naturalWidth,
+    );
+    const sample = document.createElement("canvas");
+    sample.width = cols;
+    sample.height = rows;
+    const sc = sample.getContext("2d", { willReadFrequently: true });
+    sc.drawImage(texture, 0, 0, cols, rows);
+    const rgba = sc.getImageData(0, 0, cols, rows).data;
+    const sw = texture.naturalWidth / cols,
+      sh = texture.naturalHeight / rows;
+    particles.length = 0;
+    for (let row = 0; row < rows; row++)
+      for (let col = 0; col < cols; col++) {
+        const k = (row * cols + col) * 4;
+        if (rgba[k + 3] < 6) continue;
+        const phase = random() * TAU,
+          a = random() * TAU,
+          reach = 0.13 + Math.sqrt(random()) * 0.38;
+        const warm = random() < 0.16;
+        const light = warm ? [250, 204, 141] : [185, 202, 238];
+        const tint = light.map((v, i) =>
+          Math.round(rgba[k + i] * 0.42 + v * 0.58),
+        );
+        particles.push({
+          x: (2 * (col + 0.5)) / cols - 1,
+          y: 1 - (row + 0.5) / rows,
+          z: 0,
+          px: col * sw,
+          py: row * sh,
+          sw,
+          sh,
+          sx: 0.5 + Math.cos(a) * reach,
+          sy: 0.5 + Math.sin(a) * reach * 0.93,
+          phase,
+          twist: random() * 1.9 - 0.95,
+          appearing: random() * 0.14,
+          color: "rgb(" + tint.join(",") + ")",
+        });
+      }
+    resize();
+    start = performance.now() / 1000;
   }
   function generate() {
-    const green = [
-      "#061e28",
-      "#0a3238",
-      "#104840",
-      "#195f50",
-      "#32806a",
-      "#60a78b",
-    ];
-    const snow = ["#365768", "#527b8d", "#759caf", "#a9cbd4", "#d6e9df"];
-    const needles = mobile ? 83 : 140;
-    const tiers = 15;
-    for (let level = 0; level < tiers; level++) {
-      const t = level / tiers,
-        root = 0.175 + 0.855 * t;
-      const length =
-        Math.pow(1 - t, 0.82) * (0.94 + 0.06 * Math.sin(level * 2.3));
-      const branches = Math.round(14 - level * 0.31);
-      for (let b = 0; b < branches; b++) {
-        const angle = (TAU * b) / branches + level * 2.42 + random() * 0.2;
-        const reach = length * (0.84 + 0.16 * random());
-        const cap = random() * 0.26 + 0.72;
-        for (let i = 0; i < Math.ceil(needles * (0.48 + 0.52 * (1 - t))); i++) {
-          const along = Math.sqrt(random()),
-            fan =
-              (random() - 0.5) *
-              0.63 *
-              (0.25 + 0.75 * Math.sin(along * Math.PI));
-          const a = angle + fan;
-          const r = reach * along;
-          const x = Math.cos(a) * r,
-            z = Math.sin(a) * r;
-          const y =
-            root -
-            (0.105 + 0.046 * (1 - t)) * along +
-            0.037 * Math.pow(along, 5) +
-            (random() - 0.5) * 0.018 * (1 - t);
-          const snowy =
-            along > cap - 0.25 &&
-            Math.abs(fan + 0.025) < 0.052 &&
-            random() < 0.49;
-          const shade = clamp(
-            0.23 + 0.26 * Math.cos(a - 0.65) + 0.39 * along + 0.12 * random(),
-          );
-          const color = snowy
-            ? snow[Math.floor(shade * (snow.length - 1))]
-            : green[Math.floor(shade * (green.length - 1))];
-          add(x, y, z, 1.02 + random() * (snowy ? 0.9 : 1.25), color);
-        }
-      }
-    }
-    for (let i = 0; i < 380; i++) {
-      const y = random() * 0.72;
-      add(
-        (random() - 0.5) * 0.065 * (1 - y),
-        y,
-        (random() - 0.5) * 0.07,
-        1.1,
-        random() < 0.55 ? "#5c534a" : "#393a38",
-      );
-    }
-    for (let i = 0; i < (mobile ? 50 : 90); i++) {
-      const y = 0.11 + random() * 0.86,
-        a = random() * TAU,
-        r = (1 - y) * (0.75 + random() * 0.22);
-      add(
-        Math.cos(a) * r,
-        y,
-        Math.sin(a) * r,
-        0.9 + random(),
-        random() < 0.65 ? "#ffcb77" : "#c69c58",
-        true,
-      );
-    }
     for (let i = 0; i < (mobile ? 23 : 41); i++)
       flakes.push([random(), random(), 0.45 + random(), random() * TAU]);
-    for (let i = 0; i < (mobile ? 46 : 88); i++) {
+    for (let i = 0; i < (mobile ? 23 : 45); i++) {
       dust.push({
         height: random(),
         phase: random() * TAU,
@@ -206,7 +163,6 @@
         });
       }
     }
-    particles.sort((a, b) => a.z - b.z);
   }
   function project(p) {
     return [cx + p.x * radius, foot - (p.y - p.z * 0.039) * height];
@@ -220,25 +176,35 @@
       lerp(y, h * p.sy, amount) + Math.cos(arc) * height * 0.13 * swirl,
     ];
   }
-  function paintParticles(target, settled) {
-    const unit = Math.max(0.65, height / 510);
+  function paintParticles(target) {
+    if (!particles.length) return;
+    const scaleX = (radius * 2) / texture.naturalWidth,
+      scaleY = height / texture.naturalHeight;
     for (const p of particles) {
-      let amount = 0;
-      if (!settled) {
-        const flight = 1 - ease((intro - p.y * 0.51 - p.appearing) / 0.34);
-        if (flight > 0.995 && p.appearing > 0.012) continue;
-        amount = Math.max(spread, flight);
-        if (amount > 0.24 && p.appearing > 0.105 && !reduced) continue;
+      const flight = 1 - ease((intro - p.y * 0.54 - p.appearing) / 0.3);
+      if (flight > 0.996 && p.appearing > 0.015) continue;
+      const amount = Math.max(spread, flight);
+      const [x, y] = drift(p, amount);
+      const shrink = 1 - 0.87 * amount;
+      const tileW = p.sw * scaleX * shrink + 0.25,
+        tileH = p.sh * scaleY * shrink + 0.25;
+      if (amount < 0.52) {
+        target.drawImage(
+          texture,
+          p.px,
+          p.py,
+          p.sw,
+          p.sh,
+          x - tileW / 2,
+          y - tileH / 2,
+          tileW,
+          tileH,
+        );
+      } else {
+        target.fillStyle = p.color;
+        const size = Math.max(0.85, Math.min(tileW, tileH));
+        target.fillRect(x - size / 2, y - size / 2, size, size);
       }
-      const [x, y] = amount > 0.0001 ? drift(p, amount) : project(p);
-      const size = p.size * unit * (1 - amount * 0.48);
-      target.fillStyle = p.color;
-      target.fillRect(
-        x,
-        y,
-        size * (1.15 + 0.55 * Math.abs(p.x)),
-        size * (0.72 + amount * 0.28),
-      );
     }
   }
   function resize() {
@@ -250,16 +216,18 @@
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    height = Math.min(h * 0.87, w * 1.27);
-    radius = Math.min(height * 0.455, w * 0.435);
+    height = Math.min(h * 0.95, w * 1.12);
+    radius =
+      (height * (texture.naturalWidth / texture.naturalHeight || 0.83)) / 2;
     cx = w * 0.5;
-    foot = (h + height) * 0.5;
+    foot = h * 0.984;
     still = document.createElement("canvas");
     still.width = canvas.width;
     still.height = canvas.height;
     const c = still.getContext("2d");
     c.scale(ratio, ratio);
-    paintParticles(c, true);
+    if (texture.naturalWidth)
+      c.drawImage(texture, cx - radius, foot - height, radius * 2, height);
   }
   function bulb(x, y, r, alpha, bright) {
     ctx.globalAlpha = alpha;
@@ -287,9 +255,13 @@
   function ground(visibility) {
     if (visibility < 0.01) return;
     ctx.save();
-    // Flatten the lunar shadow towards the valley, then tighten it around the trunk.
-    ctx.translate(cx - radius * 0.18, foot + 1);
-    ctx.scale(radius * 1.15, height * 0.039);
+    // The low light comes from the left. Keep the entire penumbra on the snow.
+    const shadowX = cx + radius * 0.21;
+    const shadowY = foot - height * 0.012;
+    const shadowWidth = Math.min(radius * 1.15, w - shadowX - 6);
+    const shadowHeight = Math.min(height * 0.026, h - shadowY - 3);
+    ctx.translate(shadowX, shadowY);
+    ctx.scale(Math.max(1, shadowWidth), Math.max(1, shadowHeight));
     let g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     g.addColorStop(0, "#011126d9");
     g.addColorStop(0.48, "#07152c8c");
@@ -299,7 +271,7 @@
     ctx.fillRect(-1, -1, 2, 2);
     ctx.restore();
     ctx.save();
-    ctx.translate(cx, foot);
+    ctx.translate(cx, foot - height * 0.01);
     ctx.scale(radius * 0.27, height * 0.013);
     g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     g.addColorStop(0, "#03101cea");
@@ -323,7 +295,7 @@
         0.06 * height * Math.sin(angle);
       const twinkle = 0.5 + 0.5 * Math.sin(p.phase + time * 0.85);
       const sz = p.size * Math.max(0.8, height / 600);
-      ctx.globalAlpha = (0.26 + 0.66 * twinkle) * ease(intro / 0.5);
+      ctx.globalAlpha = (0.12 + 0.51 * twinkle) * ease(intro / 0.5);
       ctx.fillStyle = twinkle > 0.83 ? "#ffeac0" : "#daa566";
       ctx.beginPath();
       ctx.arc(x, y, sz, 0, TAU);
@@ -348,7 +320,7 @@
       if (arrive < 0.01) continue;
       const amount = Math.max(spread, 1 - arrive);
       const [x, y] = drift(p, amount);
-      const r = Math.max(2.8, height * 0.013 * p.scale) * (1 - 0.27 * amount);
+      const r = Math.max(1.9, height * 0.007 * p.scale) * (1 - 0.27 * amount);
       const colors = ornamentTints[p.kind];
       ctx.globalAlpha = arrive;
       ctx.strokeStyle = "#d0aa6b";
@@ -401,7 +373,7 @@
     const u = (n + t) / 7,
       y = 0.105 + 0.825 * u;
     const a = u * 7 * TAU + 0.65;
-    const r = 1.03 * Math.pow(1 - y, 0.84);
+    const r = 0.92 * Math.pow(1 - y, 0.85);
     const z = Math.sin(a) * r;
     return [
       cx + Math.cos(a) * r * radius,
@@ -432,14 +404,15 @@
       for (let i = 1; i <= steps; i++) {
         const t = i / steps,
           p = ribbonPoint(n, t);
-        if (p[2] >= 0 === front && (front || p[2] > -0.34)) {
+        const tucked = front && Math.sin(t * TAU * 5 + n * 1.7) > 0.78;
+        if (p[2] >= 0 === front && (front || p[2] > -0.34) && !tucked) {
           const active = t <= fill,
             run = finale ? sweep - n : fill;
           const tail = traveling
             ? clamp(1 - (run - t) / 0.22) * Number(run >= t)
             : 0;
           ctx.globalAlpha =
-            visibility * (front ? 1 : 0.34) * (active ? 0.77 : 0.48);
+            visibility * (front ? 1 : 0.34) * (active ? 0.65 : 0.17);
           ctx.strokeStyle = active
             ? tail > 0.4
               ? "#ffe9a7"
@@ -459,7 +432,7 @@
               p[0],
               p[1],
               size * (1 + tail * 0.85),
-              visibility * (front ? 1 : 0.4) * (active ? pulse : 0.37),
+              visibility * (front ? 1 : 0.4) * (active ? pulse : 0.14),
               active,
             );
           }
@@ -567,22 +540,7 @@
     drawWires(false, visibility);
     if (intro === 1 && spread < 0.0001) {
       ctx.drawImage(still, 0, 0, w, h);
-      ctx.save();
-      for (const p of sparks) {
-        if (p.appearing > 0.05) continue;
-        const float = Math.pow(Math.max(0, Math.sin(time * 0.62 + p.phase)), 4);
-        const [x, y] = project(p);
-        ctx.globalAlpha = 0.2 + float * 0.74;
-        ctx.fillStyle = p.color;
-        ctx.fillRect(
-          x + Math.sin(p.phase) * float * radius * 0.15,
-          y - float * height * 0.036,
-          1.6,
-          1.6,
-        );
-      }
-      ctx.restore();
-    } else paintParticles(ctx, false);
+    } else paintParticles(ctx);
     drawWires(true, visibility);
     dressBranches();
     goldDust();
@@ -641,6 +599,8 @@
     ctx = canvas.getContext("2d");
     halo = createHalo();
     generate();
+    if (texture.complete && texture.naturalWidth) sampleTexture();
+    else texture.addEventListener("load", sampleTexture, { once: true });
     resize();
     start = performance.now() / 1000;
     new ResizeObserver(resize).observe(scene);

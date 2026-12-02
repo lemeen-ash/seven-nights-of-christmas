@@ -15,6 +15,7 @@ def build():
     bg = data_url("valley.webp", "image/webp")
     qr = data_url("invitation-qr.png", "image/png")
     page = (DIST / "index.html").read_text(encoding="utf-8")
+    page = page.replace('src="alpine-fir.webp"', 'src="' + data_url("alpine-fir.webp", "image/webp") + '"')
     style = (DIST / "style.css").read_text(encoding="utf-8").replace("valley.webp", bg)
     page = re.sub(r'<link rel="stylesheet" href="style.css"\s*/?>', lambda _: f"<style>{style}</style>", page)
     scripts = re.findall(r'<script defer src="([^"]+)"></script>', page)
