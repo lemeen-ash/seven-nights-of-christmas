@@ -75,6 +75,9 @@
     photoSlots = new Map();
   const frameEvent = new Event("beacon-frame");
   let letters = "",
+    requestedLetters = "",
+    mappingPending = false,
+    previewQueued = false,
     letterMask,
     letterBlend = 0,
     letterStill;
@@ -153,27 +156,34 @@
         p.letterY = strokes[i].y + 0.4 * Math.cos(p.phase);
       });
     }
-    particles.forEach((p) => {
-      p.inkLight = p.phase < 1.5 ? 2 : p.phase < 4.8 ? 1 : 0;
-    });
+  }
+  function updateLetterMap() {
+    if (
+      spread > 0 ||
+      performance.now() / 1000 - scatterAt < scatterDuration()
+    ) {
+      mappingPending = true;
+      return;
+    }
+    mappingPending = false;
+    letters = requestedLetters;
+    mapLetters();
   }
   function setLetters(value) {
-    if (value === letters) return;
-    letters = value;
-    document.getElementById("scatter-tree").textContent = letters
+    if (value === requestedLetters) return;
+    requestedLetters = value;
+    document.getElementById("scatter-tree").textContent = value
       ? "让星光成字"
       : "散开圣诞树";
     canvas.setAttribute(
       "aria-label",
-      letters
-        ? "让树上的粒子组成字母，再聚回圣诞树"
-        : "让圣诞树的粒子散开再聚拢",
+      value ? "让树上的粒子组成字母，再聚回圣诞树" : "让圣诞树的粒子散开再聚拢",
     );
-    mapLetters();
-    if (letters)
+    updateLetterMap();
+    if (value)
       document.fonts
         .load('160px "Beacon Italic"')
-        .then(mapLetters)
+        .then(updateLetterMap)
         .catch(() => {});
   }
   // Each particle owns one textured patch of the photographed boughs. Resting
@@ -216,6 +226,10 @@
           sx: 0.5 + Math.cos(a) * reach,
           sy: 0.5 + Math.sin(a) * reach * 0.93,
           phase,
+          inkLight: phase < 1.5 ? 2 : phase < 4.8 ? 1 : 0,
+          release: 0.025 + 0.16 * (row / rows) + 0.12 * (phase / TAU),
+          arrival: 0.025 + 0.065 * random(),
+          coverage: Math.sqrt(rgba[k + 3] / 255),
           twist: random() * 1.9 - 0.95,
           appearing: random() * 0.14,
           color: "rgb(" + tint.join(",") + ")",
@@ -276,7 +290,7 @@
       lerp(y, h * p.sy, amount) + Math.cos(arc) * height * 0.13 * swirl,
     ];
   }
-  function paintParticles(target) {
+  function paintParticles(target, writing, staticInk = false) {
     if (!particles.length) return;
     const scaleX = (radius * 2) / texture.naturalWidth,
       scaleY = height / texture.naturalHeight;
@@ -297,10 +311,9 @@
           ),
         )
       : 1;
-    const writing =
-      letterMask && scatterAt > finaleAt && time >= scatterAt && spread > 0;
     const baseline = foot - height * 0.56;
-    const settled = writing && letterBlend > 0.998;
+    // Every grain has reached its endpoint before the hold is cached.
+    const settled = writing && (staticInk || (spread >= 0.98 && intro === 1));
     if (settled && letterStill) {
       target.drawImage(letterStill, 0, 0, w, h);
       return;
@@ -313,40 +326,69 @@
       brush = letterStill.getContext("2d");
       brush.scale(ratio, ratio);
     }
+    const layerAlpha = brush.globalAlpha;
+    brush.save();
     for (const p of particles) {
-      const flight = 1 - ease((intro - p.y * 0.54 - p.appearing) / 0.3);
-      if (flight > 0.996 && p.appearing > 0.015) continue;
-      const amount = Math.max(spread, flight);
-      let [x, y] = drift(p, amount);
+      const opening = clamp((intro - p.y * 0.54 - p.appearing) / 0.3);
+      const flight = 1 - ease(opening);
+      const local = clamp((spread - p.release) / (1 - p.release - p.arrival));
+      const travel = settled ? 1 : lerp(local, ease(local), 0.45);
+      const amount = 1 - (1 - travel) * (1 - flight);
+      const visible =
+        p.appearing < 0.015 ? 1 : lerp(ease(opening * 3), 1, travel);
+      if (visible <= 0) continue;
+      let x, y;
       if (writing) {
-        const progress = settled
-          ? 1
-          : ease(
-              clamp(
-                spread * 1.13 - 0.13 * (0.5 + p.letterX / letterMask.width),
-              ),
-            );
-        const bend = Math.sin(progress * Math.PI);
-        const [homeX, homeY] = project(p);
+        // When clicked during the opening spiral, depart from the actual
+        // in-flight position, not from a branch that hasn't assembled yet.
+        const [originX, originY] = flight ? drift(p, flight) : project(p);
+        const arc = Math.sin(Math.PI * travel);
         x =
-          lerp(homeX, cx + p.letterX * letterScale, progress) +
-          bend *
+          lerp(originX, cx + p.letterX * letterScale, travel) +
+          arc *
             radius *
-            (0.13 * Math.sin(p.y * TAU + progress * 2) +
-              0.055 * Math.sin(p.phase));
+            (0.19 * Math.sin(p.y * TAU + travel * 2) +
+              0.09 * Math.sin(p.phase));
         y =
-          lerp(homeY, baseline + p.letterY * letterScale, progress) -
-          bend * height * (0.065 + 0.035 * Math.cos(p.phase));
+          lerp(originY, baseline + p.letterY * letterScale, travel) -
+          arc * height * (0.075 + 0.045 * Math.cos(p.phase));
+      } else {
+        [x, y] = drift(p, amount);
       }
-      const shrink = 1 - 0.87 * amount;
-      const tileW = p.sw * scaleX * shrink + 0.25,
-        tileH = p.sh * scaleY * shrink + 0.25;
-      if (writing && (amount >= 0.52 || settled)) {
-        const diameter = lerp(
-          Math.max(1.6, Math.min(tileW, tileH)),
-          letterSize * (2.5 + 0.65 * Math.cos(p.phase)),
-          letterBlend,
+      const ink = ease((amount - 0.08 - p.release * 0.4) / 0.56);
+      const tileWidth = p.sw * scaleX;
+      const tileHeight = p.sh * scaleY;
+      const shrink = 1 - 0.84 * amount;
+      if (ink < 1) {
+        const width = tileWidth * shrink + 0.25,
+          height = tileHeight * shrink + 0.25;
+        brush.globalAlpha = layerAlpha * visible * (1 - ink);
+        brush.drawImage(
+          texture,
+          p.px,
+          p.py,
+          p.sw,
+          p.sh,
+          x - width / 2,
+          y - height / 2,
+          width,
+          height,
         );
+      }
+      if (ink > 0) {
+        const atRest = writing
+          ? letterSize * (2.5 + 0.65 * Math.cos(p.phase))
+          : Math.max(
+              1.65,
+              Math.min(tileWidth, tileHeight) *
+                (0.3 + 0.13 * Math.cos(p.phase)),
+            );
+        const diameter = lerp(
+          Math.min(tileWidth, tileHeight) * 1.05,
+          atRest,
+          amount,
+        );
+        brush.globalAlpha = layerAlpha * visible * ink * p.coverage;
         brush.drawImage(
           inkLights[p.inkLight],
           x - diameter / 2,
@@ -354,28 +396,14 @@
           diameter,
           diameter,
         );
-        if (p.phase < 0.045) {
-          const r = diameter * 2;
-          brush.drawImage(halo, x - r, y - r, r * 2, r * 2);
+        if (writing && p.phase < 0.045) {
+          const glow = diameter * 4;
+          brush.globalAlpha *= ease((travel - 0.62) / 0.38);
+          brush.drawImage(halo, x - glow / 2, y - glow / 2, glow, glow);
         }
-      } else if (amount < 0.52) {
-        target.drawImage(
-          texture,
-          p.px,
-          p.py,
-          p.sw,
-          p.sh,
-          x - tileW / 2,
-          y - tileH / 2,
-          tileW,
-          tileH,
-        );
-      } else {
-        target.fillStyle = p.color;
-        const size = Math.max(0.85, Math.min(tileW, tileH));
-        target.fillRect(x - size / 2, y - size / 2, size, size);
       }
     }
+    brush.restore();
     if (settled) target.drawImage(letterStill, 0, 0, w, h);
   }
   function resize() {
@@ -690,7 +718,12 @@
       letterMask && scatterAt > finaleAt && time >= scatterAt,
     );
     const target = Math.max(
-      cycle(time - scatterAt, 0.92, letterScatter ? 2.15 : 0.43, 1.55),
+      cycle(
+        time - scatterAt,
+        letterScatter ? 1.55 : 1.22,
+        letterScatter ? 2.05 : 0.52,
+        letterScatter ? 1.85 : 1.55,
+      ),
       cycle(time - finaleAt, 1.04, 0.36, 1.56),
     );
     // Frame-rate-independent settling leaves a short inertial tail on regrouping.
@@ -701,15 +734,29 @@
       dt,
     );
     if (target === 0 && spread < 0.001) spread = 0;
-    if (reduced && letterScatter) spread = target >= 0.5 ? 1 : 0;
+    if (spread === 0 && time - scatterAt >= scatterDuration()) {
+      if (mappingPending) updateLetterMap();
+      if (previewQueued && time - finaleAt >= 6.3) {
+        previewQueued = false;
+        scatter();
+      }
+    }
+    const dissolve = reduced && letterScatter ? ease(target) : 0;
     letterBlend = letterScatter ? ease((spread - 0.25) / 0.75) : 0;
-    const visibility = (1 - ease(spread / 0.76)) * ease((intro - 0.55) / 0.45);
+    const visibility =
+      (1 - dissolve) * (1 - ease(spread / 0.76)) * ease((intro - 0.55) / 0.45);
     ctx.clearRect(0, 0, w, h);
     ground(visibility);
     drawWires(false, visibility);
-    if (intro === 1 && spread < 0.0001) {
+    if (dissolve > 0) {
+      ctx.globalAlpha = 1 - dissolve;
       ctx.drawImage(still, 0, 0, w, h);
-    } else paintParticles(ctx);
+      ctx.globalAlpha = dissolve;
+      paintParticles(ctx, true, true);
+      ctx.globalAlpha = 1;
+    } else if (intro === 1 && spread < 0.0001) {
+      ctx.drawImage(still, 0, 0, w, h);
+    } else paintParticles(ctx, letterScatter && spread > 0);
     drawWires(true, visibility);
     dressBranches();
     goldDust();
@@ -767,14 +814,20 @@
       scatterAt = -100;
     }
   }
+  function scatterDuration() {
+    return letterMask ? 5.45 : 3.29;
+  }
   function scatter(preview = false) {
     const now = performance.now() / 1000;
     if (
-      !preview &&
-      (now - finaleAt < 6 || now - scatterAt < (letterMask ? 4.6 : 2.9))
-    )
+      now - finaleAt < 6.3 ||
+      now - scatterAt < scatterDuration() ||
+      spread > 0
+    ) {
+      if (preview) previewQueued = true;
       return;
-    scatterAt = Math.max(now, finaleAt + 6.3);
+    }
+    scatterAt = now;
     document.getElementById("letter-announcement").textContent = letters
       ? "星光组成了 " + letters
       : "";
@@ -831,7 +884,6 @@
         current = -1;
         chaseAt = -100;
         finaleAt = -100;
-        scatterAt = -100;
       }
     },
   };
