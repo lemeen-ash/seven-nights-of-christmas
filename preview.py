@@ -4,6 +4,8 @@ import re
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "dist"
@@ -81,6 +83,34 @@ class Preview(SimpleHTTPRequestHandler):
 
     def do_HEAD(self):
         self.serve(head=True)
+
+    def do_POST(self):
+        # A gift created in a loopback preview must resolve on the public site.
+        origin = self.headers.get("Origin", "")
+        if (self.path != "/api/gifts" or urlsplit(origin).hostname not in ("127.0.0.1", "localhost")
+                or urlsplit(origin).netloc != self.headers.get("Host")):
+            return self.send_error(403)
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            return self.send_error(400)
+        if length <= 0 or length > 12 * 1024 * 1024:
+            return self.send_error(413)
+        site = "https://seven-nights-snow-beacon.flowingtruffle5.chatgpt.site"
+        request = Request(site + self.path, data=self.rfile.read(length), headers={
+            "Content-Type": "application/json", "Origin": site})
+        try:
+            with urlopen(request, timeout=45) as response:
+                body = response.read()
+                self.send_response(response.status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        except HTTPError as error:
+            self.send_error(error.code)
+        except (URLError, TimeoutError):
+            self.send_error(503)
 
 
 if __name__ == "__main__":

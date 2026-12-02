@@ -197,10 +197,12 @@
     }
   };
   window.addEventListener("beacon-frame", positions);
-  window.beaconGiftPhotos = async () => {
+  window.beaconGiftPhotos = async (all = false) => {
     await galleryReady;
-    return Promise.all(
-      photos.slice(page * pageSize, (page + 1) * pageSize).map(async (item) => {
+    const items = all ? photos.slice() : photos.slice(page * pageSize, (page + 1) * pageSize);
+    const result = [];
+    let size = 0;
+    for (const item of items) {
         const url = URL.createObjectURL(item.file);
         try {
           const img = new Image();
@@ -217,14 +219,17 @@
           ctx.fillStyle = "#fff4dc";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          return {
-            image: canvas.toDataURL("image/jpeg", 0.84),
+          const image = canvas.toDataURL("image/jpeg", 0.84);
+          size += image.length + 100;
+          if (all && size > 12 * 1024 * 1024 - 1024) throw new RangeError();
+          result.push({
+            image,
             ratio: item.ratio,
-          };
+          });
         } finally {
           URL.revokeObjectURL(url);
         }
-      }),
-    );
+    }
+    return result;
   };
 })();

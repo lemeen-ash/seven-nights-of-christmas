@@ -31,12 +31,17 @@
     <script defer src="tree.js"></script>
     <script defer src="sound.js"></script>
     <script defer src="photos.js"></script>
+    <script defer src="aurora.js"></script>
     <script defer src="beacon.js"></script>
     <script defer src="share.js"></script>
   </head>
   <body>
     <img id="fir-texture" src="alpine-fir.webp" alt="" hidden />
     <main class="world">
+      <div id="aurora" aria-hidden="true">
+        <img src="aurora-arc.webp" alt="" />
+        <img src="aurora-curtain.webp" alt="" />
+      </div>
       <div class="snowfall" id="snowfall" aria-hidden="true"></div>
       <header>
         <div class="brand">
@@ -101,10 +106,10 @@
         placeholder="愿这七盏灯，陪你走到平安夜。"
       ></textarea>
       <p>
-        发链接，朋友可以读祝福、亲手点灯。想把眼前的灯光和照片也送给对方，可以保存贺卡。
+        生成链接时会上传树上所有照片的压缩副本。拿到链接的人可以看照片、读祝福，接着点灯。
       </p>
       <div class="share-actions">
-        <button class="primary" id="share-link">分享链接</button
+        <button class="primary" id="share-link">生成分享链接</button
         ><button id="save-card">保存贺卡</button>
       </div>
       <button id="save-web" class="subtle">
@@ -119,7 +124,7 @@
         <h2 id="photos-title">挂上照片</h2>
         <button data-close aria-label="关闭">×</button>
       </div>
-      <p>照片仅保存在这个浏览器。可一次选择多张，点树上的相框查看大图。</p>
+      <p>可一次选择多张。照片先保存在此浏览器，生成分享链接后，朋友也能点开相框查看。</p>
       <label class="file-label"
         >选择照片<input id="photo-input" type="file" accept="image/*" multiple
       /></label>

@@ -37,6 +37,34 @@ canvas:focus-visible,
   pointer-events: none;
   z-index: -1;
 }
+#aurora {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 46%;
+  overflow: hidden;
+  z-index: -2;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+#aurora img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  opacity: 0;
+  transition: opacity 1.8s ease;
+}
+@media (max-width: 720px) {
+  #aurora img {
+    width: 156%;
+    left: -38%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #aurora img {
+    transition: none;
+  }
+}
 .snowfall i {
   position: absolute;
   top: -8px;

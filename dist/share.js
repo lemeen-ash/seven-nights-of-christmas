@@ -67,33 +67,66 @@
     el("manual-link").hidden = true;
     dialog.showModal();
   };
-  function address() {
-    const url = new URL(homepage);
-    if (greeting.value.trim())
-      url.hash = new URLSearchParams({
-        wish: greeting.value.trim(),
-      }).toString();
-    return url.href;
+  const shareButton = el("share-link");
+  const manualLink = el("manual-link");
+  let preparedUrl;
+  function resetLink() {
+    preparedUrl = "";
+    manualLink.hidden = true;
+    shareButton.textContent = "生成分享链接";
   }
-  el("share-link").onclick = async () => {
-    const url = address();
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "七夜灯塔", url });
-        return;
-      } catch (error) {
-        if (error.name === "AbortError") return;
+  greeting.addEventListener("input", resetLink);
+  dialog.addEventListener("close", resetLink);
+  if (location.protocol === "file:") {
+    shareButton.hidden = true;
+    dialog.querySelector(".share-actions").previousElementSibling.textContent =
+      "把收到的 HTML 文件转发给朋友，即可分享其中的照片。也可以保存一张图片贺卡。";
+  }
+  shareButton.onclick = async () => {
+    if (preparedUrl) {
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "七夜灯塔", url: preparedUrl });
+          return;
+        } catch (error) {
+          if (error.name === "AbortError") return;
+        }
       }
+      try {
+        await navigator.clipboard.writeText(preparedUrl);
+        status.textContent = "已复制，可以发给朋友了。";
+      } catch {
+        manualLink.select();
+        status.textContent = "请长按或复制上方链接。";
+      }
+      return;
     }
+    shareButton.disabled = greeting.disabled = true;
+    status.textContent = "正在为朋友保存这棵树…";
     try {
-      await navigator.clipboard.writeText(url);
-      status.textContent = "链接已复制，可以发给朋友了。";
-    } catch {
-      const input = el("manual-link");
-      input.value = url;
-      input.hidden = false;
-      input.select();
-      status.textContent = "长按或复制上方链接，发给朋友。";
+      const photos = await window.beaconGiftPhotos(true);
+      const lights = Array.from(el("days").children).flatMap((btn, i) =>
+        btn.classList.contains("lit") ? [i] : []);
+      const response = await fetch("/api/gifts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ photos, lights, wish: greeting.value.trim() }),
+      });
+      if (response.status === 413) throw new RangeError();
+      if (!response.ok) throw Error("save");
+      const { id } = await response.json();
+      if (!dialog.open) return;
+      const url = new URL(homepage);
+      url.searchParams.set("gift", id);
+      preparedUrl = manualLink.value = url.href;
+      manualLink.hidden = false;
+      shareButton.textContent = navigator.share ? "转发给朋友" : "复制链接";
+      status.textContent = "链接已生成，内含 " + photos.length + " 张照片。之后修改树上的照片，可以生成新链接。";
+    } catch (error) {
+      status.textContent = error instanceof RangeError
+        ? "照片总量超过单个链接上限（12 MB）。可以减少照片，或按组导出互动网页。"
+        : "链接生成失败，照片仍在此浏览器。请重试，或导出互动网页。";
+    } finally {
+      shareButton.disabled = greeting.disabled = false;
     }
   };
   async function imageAt(src) {
@@ -142,6 +175,7 @@
     canvas.height = 1280;
     const ctx = canvas.getContext("2d");
     cover(ctx, background, 0, 0, 960, 1010);
+    await window.beaconAurora.drawCard(ctx, 960, 1010);
     const tree = el("tree-canvas"),
       bounds = tree.getBoundingClientRect();
     const scale = Math.min(940 / bounds.width, 760 / bounds.height);

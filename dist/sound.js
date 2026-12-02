@@ -201,6 +201,7 @@
       events: {
         onReady() {
           playerReady = true;
+          if (active && !local()) panel().hidden = false;
           loadNight();
         },
         onStateChange(event) {
@@ -230,7 +231,7 @@
       fail("缺少官方播放器容器。");
       return;
     }
-    box.hidden = false;
+    box.hidden = !playerReady;
     if (playerReady) {
       loadNight();
       return;

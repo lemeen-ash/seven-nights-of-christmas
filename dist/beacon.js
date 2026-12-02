@@ -45,7 +45,7 @@
     };
   };
   let forcedDemo = Boolean(
-      window.beaconGift?.lights?.length && dateState().limit < 0,
+      Array.isArray(window.beaconGift?.lights),
     ),
     demo,
     limit,
@@ -101,6 +101,7 @@
     }
   }
   function render() {
+    window.beaconAurora.setLevel(lit.size);
     const upcoming = !demo && limit < 0;
     get("date").textContent =
       "12 月 " +
