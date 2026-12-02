@@ -212,6 +212,13 @@ h1 {
 .subtle:empty {
   display: none;
 }
+#ignite:disabled {
+  background: #18263bba;
+  border-color: #afb8c55e;
+  color: #d8dfe6;
+  box-shadow: none;
+  cursor: default;
+}
 #scene {
   position: absolute;
   right: -4%;

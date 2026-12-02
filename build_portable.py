@@ -15,6 +15,10 @@ def build():
     bg = data_url("valley.webp", "image/webp")
     qr = data_url("invitation-qr.png", "image/png")
     page = (DIST / "index.html").read_text(encoding="utf-8")
+    calendar = page.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-edition="calendar">')
+    calendar = calendar.replace("七夜灯塔 · 平安夜倒数", "七夜灯塔 · 正式日历")
+    calendar = calendar.replace('.chatgpt.site/"', '.chatgpt.site/calendar.html"')
+    (DIST / "calendar.html").write_text(calendar, encoding="utf-8")
     for name in ("aurora-arc.webp", "aurora-curtain.webp"):
         page = page.replace(f'src="{name}"', f'src="{data_url(name, "image/webp")}"')
     page = page.replace('src="alpine-fir.webp"', 'src="' + data_url("alpine-fir.webp", "image/webp") + '"')
@@ -26,6 +30,7 @@ def build():
     for name in scripts:
         script = (DIST / name).read_text(encoding="utf-8")
         script = script.replace('"valley.webp"', f'"{bg}"').replace('"invitation-qr.png"', f'"{qr}"')
+        script = script.replace('"calendar-qr.png"', '"' + data_url("calendar-qr.png", "image/png") + '"')
         script = re.sub(r"</script", lambda _: r"<\/script", script, flags=re.IGNORECASE)
         page = page.replace("</body>", f"<script>{script}</script>\n</body>", 1)
     (DIST / "seven-nights.html").write_text(page, encoding="utf-8")

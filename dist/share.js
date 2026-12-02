@@ -1,6 +1,10 @@
 (() => {
   const el = (id) => document.getElementById(id);
-  const homepage = document.querySelector('link[rel="canonical"]').href;
+  const calendarOnly = window.beaconCalendarOnly;
+  const homepage = new URL(
+    calendarOnly ? "calendar.html" : "./",
+    document.querySelector('link[rel="canonical"]').href,
+  ).href;
   const incoming = (
     new URLSearchParams(location.hash.slice(1)).get("wish") ||
     window.beaconGift?.wish ||
@@ -32,6 +36,7 @@
       );
       const payload = JSON.stringify({
         id: crypto.randomUUID(),
+        ...(calendarOnly && { edition: "calendar" }),
         photos,
         lights,
         wish: greeting.value.trim(),
@@ -48,7 +53,7 @@
       );
       const link = document.createElement("a");
       link.href = url;
-      link.download = "七夜灯塔.html";
+      link.download = calendarOnly ? "七夜灯塔-正式日历.html" : "七夜灯塔.html";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       status.textContent = "网页已导出，含 " + photos.length + " 张照片。";
@@ -107,7 +112,12 @@
       const response = await fetch("/api/gifts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ photos, lights, wish: greeting.value.trim() }),
+        body: JSON.stringify({
+          photos,
+          lights,
+          wish: greeting.value.trim(),
+          ...(calendarOnly && { edition: "calendar" }),
+        }),
       });
       if (response.status === 413) throw new RangeError();
       if (!response.ok) throw Error("save");
@@ -192,7 +202,7 @@
   async function postcard() {
     const [background, qr] = await Promise.all([
       imageAt("valley.webp"),
-      imageAt("invitation-qr.png"),
+      imageAt(calendarOnly ? "calendar-qr.png" : "invitation-qr.png"),
     ]);
     const canvas = document.createElement("canvas");
     canvas.width = 960;

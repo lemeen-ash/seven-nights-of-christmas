@@ -21,11 +21,11 @@ class Preview(SimpleHTTPRequestHandler):
             self.send_error(403)
             return
         route = urlsplit(self.path).path
-        if route not in ("/", "/index.html", "/local-recording.mp3"):
+        if route not in ("/", "/index.html", "/calendar.html", "/local-recording.mp3"):
             return super().do_HEAD() if head else super().do_GET()
         music = self.server.music
         if route != "/local-recording.mp3":
-            page = (ASSETS / "index.html").read_bytes()
+            page = (ASSETS / ("calendar.html" if route == "/calendar.html" else "index.html")).read_bytes()
             if music:
                 page = page.replace(b'<html ', b'<html data-soundtrack="/local-recording.mp3" ', 1)
             self.send_response(200)

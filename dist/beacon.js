@@ -82,7 +82,11 @@
         d.getMonth() === 11 ? Math.max(-1, Math.min(6, d.getDate() - 18)) : -1,
     };
   };
-  let forcedDemo = Boolean(Array.isArray(window.beaconGift?.lights)),
+  const calendarOnly =
+    document.documentElement.dataset.edition === "calendar" ||
+    window.beaconGift?.edition === "calendar";
+  window.beaconCalendarOnly = calendarOnly;
+  let forcedDemo = !calendarOnly && Array.isArray(window.beaconGift?.lights),
     demo,
     limit,
     key,
@@ -103,12 +107,12 @@
   function sync(force = false) {
     const date = dateState();
     const oldLimit = limit;
-    demo = forcedDemo;
+    demo = !calendarOnly && forcedDemo;
     limit = demo ? 6 : date.limit;
     const nextKey =
       "seven-nights-" +
       date.year +
-      (demo ? "-preview" : "-advent") +
+      (calendarOnly ? "-manual" : demo ? "-preview" : "-advent") +
       (window.beaconGift?.id ? "-" + window.beaconGift.id : "");
     if (force || key !== nextKey || oldLimit !== limit) {
       if ((key && key !== nextKey) || (!demo && sounded > limit)) {
@@ -117,7 +121,13 @@
         sounded = -1;
       }
       key = nextKey;
-      if (demo) {
+      if (calendarOnly) {
+        lit = new Set();
+        for (let n = 0; n <= limit; n++) {
+          if (read(key + "-night-" + n) === "1") lit.add(n);
+        }
+        selected = Math.max(0, limit);
+      } else if (demo) {
         let stored;
         try {
           stored = JSON.parse(read(key));
@@ -136,6 +146,9 @@
       window.beaconTree.setLit([...lit]);
     }
   }
+  function targetNight() {
+    return lit.has(selected) ? (firstUnlit() ?? selected) : selected;
+  }
   function render() {
     window.beaconAurora.setLevel(lit.size);
     const upcoming = !demo && limit < 0;
@@ -146,15 +159,25 @@
       "一二三四五六七"[selected] +
       "夜";
     if (upcoming) get("date").textContent = "12 月 18 日开灯";
-    get("action").textContent = upcoming
-      ? "提前点亮第一夜"
-      : !demo
-        ? "播放当晚音乐"
-        : !lit.has(selected)
-          ? "点亮这一夜"
-          : firstUnlit() !== undefined
-            ? "点亮下一夜"
-            : "重听当晚音乐";
+    const target = targetNight();
+    get("ignite").disabled = calendarOnly && upcoming;
+    get("action").textContent = calendarOnly
+      ? upcoming
+        ? "尚未开放"
+        : lit.has(target)
+          ? "重听当晚音乐"
+          : new Date().getDate() > 18 + target
+            ? "补点 12 月 " + (18 + target) + " 日"
+            : "点亮今夜"
+      : upcoming
+        ? "提前点亮第一夜"
+        : !demo
+          ? "播放当晚音乐"
+          : !lit.has(selected)
+            ? "点亮这一夜"
+            : firstUnlit() !== undefined
+              ? "点亮下一夜"
+              : "重听当晚音乐";
     get("calendar-title").textContent = demo ? "十二月 · 试灯" : "十二月";
     const count = "已点亮 " + lit.size + " / 7";
     if (get("count").textContent !== count) get("count").textContent = count;
@@ -164,7 +187,7 @@
         ? ""
         : "提前试灯";
     get("reset-demo").hidden = !(demo && lit.size === 7);
-    get("mode").hidden = !get("mode").textContent;
+    get("mode").hidden = calendarOnly || !get("mode").textContent;
     [...get("days").children].forEach((btn, n) => {
       btn.disabled = n > limit;
       btn.classList.toggle("lit", lit.has(n));
@@ -190,6 +213,10 @@
     window.beaconTree.ignite(6, true);
   }
   function play(n) {
+    if (calendarOnly) {
+      sync();
+      if (n > limit || !lit.has(n)) return;
+    }
     if (
       !demo &&
       n === 6 &&
@@ -202,12 +229,14 @@
     window.beaconSound.play(n);
   }
   function light(n) {
+    if (calendarOnly && (n < 0 || n > limit)) return;
     if (pendingFinal && n !== 6) finale();
     selected = n;
     const fresh = !lit.has(n);
     if (fresh) {
       lit.add(n);
-      save(key, JSON.stringify([...lit]));
+      if (calendarOnly) save(key + "-night-" + n, "1");
+      else save(key, JSON.stringify([...lit]));
       if (n === 6) pendingFinal = true;
       else window.beaconTree.ignite(n, false);
     }
@@ -228,13 +257,15 @@
   }
   get("ignite").onclick = () => {
     sync();
+    if (calendarOnly && limit < 0) return render();
     if (!demo && limit < 0) {
       forcedDemo = true;
       sync();
     }
-    light(lit.has(selected) ? (firstUnlit() ?? selected) : selected);
+    light(targetNight());
   };
   get("mode").onclick = () => {
+    if (calendarOnly) return;
     forcedDemo = !forcedDemo;
     sync();
     render();
@@ -271,7 +302,9 @@
   };
   get("enable-sound").onclick = () => {
     get("enable-sound").hidden = true;
-    window.beaconSound.retry();
+    if (calendarOnly) {
+      if (sounded >= 0) play(sounded);
+    } else window.beaconSound.retry();
   };
   window.addEventListener("beacon-audio", ({ detail: d }) => {
     if (
@@ -439,7 +472,10 @@
     if (!document.hidden) refresh();
   });
   window.addEventListener("storage", (e) => {
-    if (e.key === key) {
+    if (
+      e.key === key ||
+      (calendarOnly && (e.key === null || e.key.startsWith(key + "-night-")))
+    ) {
       sync(true);
       render();
     }

@@ -58,6 +58,7 @@ async function saveGift(request, env) {
   const id = crypto.randomUUID();
   const payload = JSON.stringify({
     id, wish: data.wish, lights: [...new Set(data.lights)],
+    ...(data.edition === "calendar" && { edition: "calendar" }),
     photos: data.photos.map(({ image, ratio }) => ({ image, ratio })),
   }).replace(/</g, "\\u003c");
   await env.BUCKET.put("gifts/" + id, payload);
@@ -75,7 +76,7 @@ export default {
     const head = request.method === "HEAD";
     const path = url.pathname === "/" ? "/index.html" : url.pathname;
     if (!Object.hasOwn(assets, path)) return new Response(null, { status: 404 });
-    if (path !== "/index.html" || !url.searchParams.has("gift")) return asset(path, head);
+    if (!["/index.html", "/calendar.html"].includes(path) || !url.searchParams.has("gift")) return asset(path, head);
     const id = url.searchParams.get("gift");
     let object;
     try { if (uuid.test(id)) object = await env.BUCKET.get("gifts/" + id); }
