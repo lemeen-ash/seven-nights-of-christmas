@@ -702,3 +702,48 @@ dialog::backdrop {
     font-size: 12px;
   }
 }
+@font-face {
+  font-family: "Beacon Italic";
+  src: url(italianno.woff2) format("woff2");
+  font-display: swap;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.letter-editor {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+#particle-letters {
+  flex: 1;
+  min-width: 0;
+  padding: 0 10px;
+  border: 1px solid #82909e;
+  border-radius: 5px;
+  background: #07182b;
+  color: #ffe1a0;
+  font:
+    32px/1 "Beacon Italic",
+    Georgia,
+    serif;
+}
+#particle-letters::placeholder {
+  font: 15px system-ui;
+}
+#preview-letters {
+  min-height: 44px;
+  border-radius: 5px;
+  color: #f0d3a2;
+  background: transparent;
+  border: 1px solid #bfa782;
+  padding: 0 13px;
+}
+#preview-letters:disabled {
+  opacity: 0.5;
+}

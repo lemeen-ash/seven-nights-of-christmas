@@ -74,6 +74,77 @@
     ornaments = [],
     photoSlots = new Map();
   const frameEvent = new Event("beacon-frame");
+  let letters = "",
+    letterMask,
+    letterBlend = 0;
+  // Sample the ink itself, including the thin strokes of the italic capitals.
+  // Store destinations in font coordinates so a resize preserves each assignment.
+  function mapLetters() {
+    letterMask = null;
+    if (!letters || !particles.length) return;
+    const mask = document.createElement("canvas");
+    const ink = mask.getContext("2d", { willReadFrequently: true });
+    const font = document.fonts.check('160px "Beacon Italic"')
+      ? '160px "Beacon Italic"'
+      : "italic 160px Georgia, serif";
+    ink.font = font;
+    const m = ink.measureText(letters);
+    mask.width = Math.max(
+      1,
+      Math.ceil(m.actualBoundingBoxLeft + m.actualBoundingBoxRight) + 6,
+    );
+    mask.height = Math.max(
+      1,
+      Math.ceil(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent) + 6,
+    );
+    ink.font = font;
+    ink.lineWidth = 1.15;
+    const left = 3 + m.actualBoundingBoxLeft,
+      baseline = 3 + m.actualBoundingBoxAscent;
+    ink.strokeText(letters, left, baseline);
+    ink.fillText(letters, left, baseline);
+    const pixels = ink.getImageData(0, 0, mask.width, mask.height).data;
+    const points = [];
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] >= 90) points.push((i - 3) / 4);
+    }
+    if (!points.length) return;
+    letterMask = {
+      width: mask.width,
+      height: mask.height,
+      inkArea: points.length,
+    };
+    particles.forEach((p, i) => {
+      const index = Math.floor(((i + 0.5) * points.length) / particles.length);
+      const pixel = points[index];
+      p.letterX =
+        (pixel % mask.width) + 0.5 + 0.35 * Math.sin(p.phase) - mask.width / 2;
+      p.letterY =
+        Math.floor(pixel / mask.width) +
+        0.5 +
+        0.35 * Math.cos(p.phase) -
+        mask.height / 2;
+    });
+  }
+  function setLetters(value) {
+    if (value === letters) return;
+    letters = value;
+    document.getElementById("scatter-tree").textContent = letters
+      ? "让星光成字"
+      : "散开圣诞树";
+    canvas.setAttribute(
+      "aria-label",
+      letters
+        ? "让树上的粒子组成字母，再聚回圣诞树"
+        : "让圣诞树的粒子散开再聚拢",
+    );
+    mapLetters();
+    if (letters)
+      document.fonts
+        .load('160px "Beacon Italic"')
+        .then(mapLetters)
+        .catch(() => {});
+  }
   // Each particle owns one textured patch of the photographed boughs. Resting
   // patches share the same projection as their assembled, cached raster.
   function sampleTexture() {
@@ -120,6 +191,7 @@
         });
       }
     resize();
+    mapLetters();
     start = performance.now() / 1000;
   }
   function generate() {
@@ -177,11 +249,36 @@
     if (!particles.length) return;
     const scaleX = (radius * 2) / texture.naturalWidth,
       scaleY = height / texture.naturalHeight;
+    const letterScale = letterMask
+      ? Math.min(
+          (w * 0.86) / letterMask.width,
+          (height * 0.51) / letterMask.height,
+        )
+      : 0;
+    const letterSize = letterMask
+      ? Math.max(
+          0.85,
+          Math.min(
+            2.8,
+            letterScale *
+              Math.sqrt(letterMask.inkArea / particles.length) *
+              0.9,
+          ),
+        )
+      : 1;
     for (const p of particles) {
       const flight = 1 - ease((intro - p.y * 0.54 - p.appearing) / 0.3);
       if (flight > 0.996 && p.appearing > 0.015) continue;
       const amount = Math.max(spread, flight);
-      const [x, y] = drift(p, amount);
+      let [x, y] = drift(p, amount);
+      if (letterBlend) {
+        x = lerp(x, cx + p.letterX * letterScale, letterBlend);
+        y = lerp(
+          y,
+          foot - height * 0.53 + p.letterY * letterScale,
+          letterBlend,
+        );
+      }
       const shrink = 1 - 0.87 * amount;
       const tileW = p.sw * scaleX * shrink + 0.25,
         tileH = p.sh * scaleY * shrink + 0.25;
@@ -198,9 +295,24 @@
           tileH,
         );
       } else {
-        target.fillStyle = p.color;
-        const size = Math.max(0.85, Math.min(tileW, tileH));
+        target.fillStyle =
+          letterBlend > 0.45
+            ? p.phase < 1
+              ? "#fff7d9"
+              : p.phase < 3.3
+                ? "#ffe1a0"
+                : "#edbd7e"
+            : p.color;
+        const size = lerp(
+          Math.max(0.85, Math.min(tileW, tileH)),
+          letterSize,
+          letterBlend,
+        );
         target.fillRect(x - size / 2, y - size / 2, size, size);
+        if (letterBlend > 0.9 && p.phase < 0.06) {
+          const glow = size * 5;
+          target.drawImage(halo, x - glow, y - glow, glow * 2, glow * 2);
+        }
       }
     }
   }
@@ -511,8 +623,11 @@
     lastFrame = ms;
     time = ms / 1000;
     intro = reduced ? 1 : clamp((time - start) / 3.45);
+    const letterScatter = Boolean(
+      letterMask && scatterAt > finaleAt && time >= scatterAt,
+    );
     const target = Math.max(
-      cycle(time - scatterAt, 0.92, 0.43, 1.55),
+      cycle(time - scatterAt, 0.92, letterScatter ? 2.15 : 0.43, 1.55),
       cycle(time - finaleAt, 1.04, 0.36, 1.56),
     );
     // Frame-rate-independent settling leaves a short inertial tail on regrouping.
@@ -523,6 +638,8 @@
       dt,
     );
     if (target === 0 && spread < 0.001) spread = 0;
+    if (reduced && letterScatter) spread = target >= 0.5 ? 1 : 0;
+    letterBlend = letterScatter ? ease((spread - 0.25) / 0.75) : 0;
     const visibility = (1 - ease(spread / 0.76)) * ease((intro - 0.55) / 0.45);
     ctx.clearRect(0, 0, w, h);
     ground(visibility);
@@ -564,7 +681,11 @@
       photoSlots.set(i, slot);
     }
     const amount = Math.max(spread, 1 - ease((intro - slot.y * 0.51) / 0.46));
-    const [x, y] = drift(slot, amount);
+    let [x, y] = drift(slot, amount);
+    if (letterBlend) {
+      x = lerp(x, w * (0.18 + (i % 3) * 0.31), letterBlend);
+      y = lerp(y, foot - height * (i < 3 ? 0.92 : 0.22), letterBlend);
+    }
     const rest = [-0.065, 0.055, -0.03, 0.075, 0.025, -0.07][i % 6];
     const angle =
       rest +
@@ -583,10 +704,17 @@
       scatterAt = -100;
     }
   }
-  function scatter() {
+  function scatter(preview = false) {
     const now = performance.now() / 1000;
-    if (now - finaleAt < 6 || now - scatterAt < 2.9) return;
-    scatterAt = now;
+    if (
+      !preview &&
+      (now - finaleAt < 6 || now - scatterAt < (letterMask ? 4.6 : 2.9))
+    )
+      return;
+    scatterAt = Math.max(now, finaleAt + 6.3);
+    document.getElementById("letter-announcement").textContent = letters
+      ? "星光组成了 " + letters
+      : "";
   }
   function init() {
     if (canvas) return;
@@ -627,6 +755,7 @@
     init,
     anchor,
     scatter,
+    setLetters,
     ignite,
     setLit(days) {
       lit = new Set(days);

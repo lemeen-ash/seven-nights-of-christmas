@@ -12,9 +12,9 @@ DIST = ROOT / "dist"
 def build():
     assets = {}
     for path in sorted(DIST.iterdir()):
-        if path.suffix not in {".html", ".css", ".js", ".png", ".jpg", ".webp"}:
+        if path.suffix not in {".html", ".css", ".js", ".png", ".jpg", ".webp", ".woff2"} and path.name != "Italianno-OFL.txt":
             continue
-        mime = {".js": "application/javascript", ".css": "text/css"}.get(path.suffix)
+        mime = {".js": "application/javascript", ".css": "text/css", ".woff2": "font/woff2"}.get(path.suffix)
         mime = mime or mimetypes.guess_type(path.name)[0]
         contents = path.read_bytes()
         compressed = path.suffix in {".html", ".css", ".js"}

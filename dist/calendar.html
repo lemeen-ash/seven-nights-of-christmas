@@ -91,6 +91,11 @@
             <button id="mute" aria-pressed="false">静音</button>
           </div>
           <button id="scatter-tree">散开圣诞树</button>
+          <span
+            id="letter-announcement"
+            class="visually-hidden"
+            role="status"
+          ></span>
         </div>
       </footer>
     </main>
@@ -105,6 +110,19 @@
       </div>
       <label for="greeting">祝福（选填）</label>
       <textarea rows="2" maxlength="80" id="greeting"></textarea>
+      <label for="particle-letters">粒子字母（选填）</label>
+      <div class="letter-editor">
+        <input
+          id="particle-letters"
+          maxlength="12"
+          pattern="[A-Za-z ]{0,12}"
+          title="最多 12 个英文字母或空格"
+          placeholder="如 Joy"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button type="button" id="preview-letters" disabled>预览字形</button>
+      </div>
       <p id="share-scope">
         生成链接会上传全部照片的副本，持有链接的人均可查看。
       </p>

@@ -13,6 +13,18 @@
     .trim()
     .slice(0, 80);
   const greeting = el("greeting");
+  const initials = el("particle-letters");
+  const preview = el("preview-letters");
+  initials.value = window.beaconGift?.letters || "";
+  function applyLetters() {
+    const valid = initials.validity.patternMismatch === false;
+    initials.setCustomValidity(
+      valid ? "" : "请输入英文字母或空格，最多 12 个字符。",
+    );
+    preview.disabled = !valid || !initials.value.trim();
+    if (valid) window.beaconTree.setLetters(initials.value.trim());
+  }
+  applyLetters();
   const status = el("share-status");
   if (incoming) {
     el("received-wish").textContent = incoming;
@@ -22,6 +34,8 @@
   const exportWeb = el("save-web");
   exportWeb.hidden = location.protocol === "file:";
   exportWeb.onclick = async () => {
+    if (!initials.reportValidity()) return;
+    const letters = initials.value.trim();
     exportWeb.disabled = true;
     try {
       const [response, photos] = await Promise.all([
@@ -38,6 +52,7 @@
         id: crypto.randomUUID(),
         ...(calendarOnly && { edition: "calendar" }),
         photos,
+        letters,
         lights,
         wish: greeting.value.trim(),
       }).replace(/</g, "\\u003c");
@@ -78,12 +93,22 @@
     shareButton.textContent = "生成链接";
   }
   greeting.addEventListener("input", resetLink);
+  initials.addEventListener("input", () => {
+    applyLetters();
+    resetLink();
+  });
+  preview.onclick = () => {
+    if (!initials.reportValidity()) return;
+    dialog.close();
+    window.beaconTree.scatter(true);
+  };
   dialog.addEventListener("close", resetLink);
   if (location.protocol === "file:") {
     shareButton.hidden = true;
     el("share-scope").textContent = "转发此网页文件会一并分享内含的照片。";
   }
   shareButton.onclick = async () => {
+    if (!initials.reportValidity()) return;
     if (preparedUrl) {
       if (navigator.share) {
         try {
@@ -102,7 +127,8 @@
       }
       return;
     }
-    shareButton.disabled = greeting.disabled = true;
+    shareButton.disabled = greeting.disabled = initials.disabled = true;
+    preview.disabled = true;
     status.textContent = "正在为朋友保存这棵树…";
     try {
       const photos = await window.beaconGiftPhotos(true);
@@ -116,6 +142,7 @@
           photos,
           lights,
           wish: greeting.value.trim(),
+          letters: initials.value.trim(),
           ...(calendarOnly && { edition: "calendar" }),
         }),
       });
@@ -135,7 +162,8 @@
           ? "照片总量超过单个链接上限（12 MB）。可以减少照片，或按组导出互动网页。"
           : "链接生成失败，照片仍在此浏览器。请重试，或导出互动网页。";
     } finally {
-      shareButton.disabled = greeting.disabled = false;
+      shareButton.disabled = greeting.disabled = initials.disabled = false;
+      applyLetters();
     }
   };
   async function imageAt(src) {

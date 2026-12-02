@@ -52,12 +52,14 @@ async function saveGift(request, env) {
     return new Response(null, { status: error instanceof RangeError ? 413 : 400 });
   }
   if (!Array.isArray(data?.photos) || !data.photos.every(validPhoto) ||
+      (data.letters !== undefined && (typeof data.letters !== "string" || !/^[A-Za-z ]{0,12}$/.test(data.letters))) ||
       typeof data.wish !== "string" || data.wish.length > 80 || !Array.isArray(data.lights) ||
       data.lights.length > 7 || !data.lights.every(n => Number.isInteger(n) && n >= 0 && n <= 6))
     return new Response(null, { status: 400 });
   const id = crypto.randomUUID();
   const payload = JSON.stringify({
     id, wish: data.wish, lights: [...new Set(data.lights)],
+    letters: (data.letters || "").trim(),
     ...(data.edition === "calendar" && { edition: "calendar" }),
     photos: data.photos.map(({ image, ratio }) => ({ image, ratio })),
   }).replace(/</g, "\\u003c");

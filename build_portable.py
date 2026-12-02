@@ -23,6 +23,8 @@ def build():
         page = page.replace(f'src="{name}"', f'src="{data_url(name, "image/webp")}"')
     page = page.replace('src="alpine-fir.webp"', 'src="' + data_url("alpine-fir.webp", "image/webp") + '"')
     style = (DIST / "style.css").read_text(encoding="utf-8").replace("valley.webp", bg)
+    style = style.replace("italianno.woff2", data_url("italianno.woff2", "font/woff2"))
+    style += "\n/* " + (DIST / "Italianno-OFL.txt").read_text(encoding="utf-8") + " */\n"
     page = re.sub(r'<link rel="stylesheet" href="style.css"\s*/?>', lambda _: f"<style>{style}</style>", page)
     scripts = re.findall(r'<script defer src="([^"]+)"></script>', page)
     page = re.sub(r'^[ \t]*<script defer src="[^"]+"></script>\n', "", page, flags=re.MULTILINE)
