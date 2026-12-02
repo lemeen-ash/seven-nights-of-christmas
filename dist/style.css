@@ -36,6 +36,11 @@ canvas:focus-visible,
   overflow: hidden;
   pointer-events: none;
   z-index: -1;
+  container-type: size;
+}
+.near-snow {
+  z-index: auto;
+  mask-image: radial-gradient(ellipse at center, black 48%, transparent 74%);
 }
 #aurora {
   position: absolute;
@@ -67,23 +72,45 @@ canvas:focus-visible,
 }
 .snowfall i {
   position: absolute;
-  top: -8px;
+  top: -12px;
   width: var(--size);
-  height: var(--size);
-  border-radius: 50%;
-  background: #f3f7ff;
-  box-shadow: 0 0 4px #dbe8ff80;
-  animation: alpine-snow var(--duration) linear infinite;
+  height: calc(var(--size) * 1.17);
+  border-radius: 48% 52% 56% 44%;
+  background: radial-gradient(ellipse, #f4f7ff 15%, #e2efff 53%, #ceecff00 90%);
+  animation: alpine-snow 15s linear infinite;
+}
+.near-snow i {
+  background: radial-gradient(
+    ellipse,
+    #fffcf2 4%,
+    #f1f6ffdc 31%,
+    #eef5ff66 60%,
+    transparent 76%
+  );
 }
 @keyframes alpine-snow {
   0% {
-    transform: translate3d(-20px, 0, 0);
+    transform: translate3d(calc(0px - var(--drift)), 0, 0);
+  }
+  25% {
+    transform: translate3d(
+      calc(var(--sway) - var(--drift) * 0.5),
+      calc(25cqh + 6px),
+      0
+    );
   }
   50% {
-    transform: translate3d(15px, max(50svh, 400px), 0);
+    transform: translate3d(calc(var(--sway) * -0.36), calc(50cqh + 12px), 0);
+  }
+  75% {
+    transform: translate3d(
+      calc(var(--drift) * 0.55 - var(--sway)),
+      calc(75cqh + 18px),
+      0
+    );
   }
   100% {
-    transform: translate3d(44px, max(106svh, 850px), 0);
+    transform: translate3d(var(--drift), calc(100cqh + 24px), 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -229,32 +256,21 @@ h1 {
 .frame {
   pointer-events: auto;
   position: absolute;
-  padding: 3px 3px 5px;
-  border: 1px solid #e1bd7c;
-  background: #fff0c8;
-  transform: translate(-50%, -50%);
-  border-radius: 2px;
-  box-shadow: 0 2px 10px #0008;
-  line-height: 0;
+  inset: 0 auto auto 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  touch-action: manipulation;
 }
-.frame:before {
-  content: "";
+.frame canvas {
   position: absolute;
-  width: 1px;
-  height: 12px;
-  background: #edc878;
-  top: -13px;
-  left: 50%;
+  pointer-events: none;
 }
-.frame img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.frame:after {
-  content: "";
-  position: absolute;
-  inset: -4px;
+@media (hover: hover) {
+  .frame:hover canvas {
+    filter: brightness(1.09);
+  }
 }
 #photo-group {
   position: absolute;
@@ -385,6 +401,9 @@ dialog::backdrop {
 #enable-sound {
   bottom: 60px;
 }
+#feedback {
+  pointer-events: none;
+}
 #mv-panel {
   position: fixed;
   right: 12px;
@@ -487,9 +506,6 @@ dialog::backdrop {
     font-size: 11px;
     margin-bottom: 5px;
   }
-  .frame {
-    padding: 2px 2px 3px;
-  }
 }
 
 #choose-sound {
@@ -503,16 +519,6 @@ dialog::backdrop {
   border-radius: 18px;
   padding: 7px 14px;
   font-size: 13px;
-}
-@media (pointer: coarse) {
-  .frame:after {
-    inset: auto;
-    top: 50%;
-    left: 50%;
-    width: max(100%, 44px);
-    height: max(100%, 44px);
-    transform: translate(-50%, -50%);
-  }
 }
 #share-dialog textarea,
 #manual-link {
@@ -565,5 +571,24 @@ dialog::backdrop {
   }
   .brand {
     letter-spacing: 0.05em;
+  }
+}
+@media (max-width: 355px) {
+  header {
+    gap: 4px;
+  }
+  .brand,
+  .tools button {
+    white-space: nowrap;
+  }
+  .brand {
+    letter-spacing: 0;
+    font-size: 12px;
+  }
+  .mark {
+    font-size: 20px;
+  }
+  .tools button {
+    padding: 7px 6px;
   }
 }

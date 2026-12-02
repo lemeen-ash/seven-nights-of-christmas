@@ -1,20 +1,67 @@
 (() => {
   const get = (id) => document.getElementById(id);
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const snow = document.createDocumentFragment();
-    const count = matchMedia("(max-width:720px)").matches ? 12 : 26;
-    for (let i = 0; i < count; i++) {
-      const flake = document.createElement("i");
-      const depth = (i % 5) / 4;
-      flake.style.left = ((i * 61.8) % 103) + "%";
-      flake.style.setProperty("--size", 1.1 + depth * 2.6 + "px");
-      flake.style.setProperty("--duration", 24 - 11 * depth + (i % 4) + "s");
-      flake.style.animationDelay = -(i * 7.39) + "s";
-      flake.style.opacity = 0.16 + depth * 0.26;
-      snow.append(flake);
+  const reducedSnow = matchMedia("(prefers-reduced-motion: reduce)");
+  const narrowSnow = matchMedia("(max-width: 720px)");
+  const nearSnow = document.createElement("div");
+  nearSnow.className = "snowfall near-snow";
+  nearSnow.setAttribute("aria-hidden", "true");
+  get("frames").before(nearSnow);
+
+  function scatterSnow() {
+    const sky = get("snowfall");
+    sky.replaceChildren();
+    nearSnow.replaceChildren();
+    if (reducedSnow.matches) return;
+    const compact = narrowSnow.matches;
+    // Smaller flakes pass behind the fir. The closest ones cross its lit branches.
+    const layers = [
+      {
+        host: sky,
+        count: compact ? 38 : 88,
+        size: 1.5,
+        fall: 22,
+        opacity: 0.48,
+      },
+      {
+        host: sky,
+        count: compact ? 24 : 49,
+        size: 3.1,
+        fall: 12,
+        opacity: 0.69,
+      },
+      {
+        host: nearSnow,
+        count: compact ? 6 : 13,
+        size: 6.7,
+        fall: 7.2,
+        opacity: 0.7,
+      },
+    ];
+    for (const { host, count, size, fall, opacity } of layers) {
+      const field = document.createDocumentFragment();
+      for (let i = 0; i < count; i++) {
+        const flake = document.createElement("i");
+        const duration = fall * (0.8 + Math.random() * 0.55);
+        const drift = size * (4 + Math.random() * 13);
+        const sway = size * (Math.random() - 0.5) * 10;
+        flake.style.left = ((i + Math.random()) / count) * 104 - 3 + "%";
+        flake.style.setProperty(
+          "--size",
+          size * (0.68 + Math.random() * 0.66) + "px",
+        );
+        flake.style.setProperty("--drift", drift + "px");
+        flake.style.setProperty("--sway", sway + "px");
+        flake.style.animationDuration = duration + "s";
+        flake.style.animationDelay = -Math.random() * duration + "s";
+        flake.style.opacity = opacity * (0.65 + Math.random() * 0.35);
+        field.append(flake);
+      }
+      host.append(field);
     }
-    get("snowfall").append(snow);
   }
+  reducedSnow.addEventListener("change", scatterSnow);
+  narrowSnow.addEventListener("change", scatterSnow);
+  scatterSnow();
   const wishes = [
     "雪落在松针上，第一盏灯为你而亮。",
     "小铃铛亮了。愿你回家时，总有一扇窗亮着。",
@@ -44,9 +91,7 @@
         d.getMonth() === 11 ? Math.max(-1, Math.min(6, d.getDate() - 18)) : -1,
     };
   };
-  let forcedDemo = Boolean(
-      Array.isArray(window.beaconGift?.lights),
-    ),
+  let forcedDemo = Boolean(Array.isArray(window.beaconGift?.lights)),
     demo,
     limit,
     key,

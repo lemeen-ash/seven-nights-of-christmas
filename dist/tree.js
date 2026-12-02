@@ -70,7 +70,6 @@
     starAlpha = 0;
   const particles = [],
     texture = document.getElementById("fir-texture"),
-    flakes = [],
     dust = [],
     ornaments = [],
     photoSlots = new Map();
@@ -124,8 +123,6 @@
     start = performance.now() / 1000;
   }
   function generate() {
-    for (let i = 0; i < (mobile ? 23 : 41); i++)
-      flakes.push([random(), random(), 0.45 + random(), random() * TAU]);
     for (let i = 0; i < (mobile ? 23 : 45); i++) {
       dust.push({
         height: random(),
@@ -529,14 +526,6 @@
     const visibility = (1 - ease(spread / 0.76)) * ease((intro - 0.55) / 0.45);
     ctx.clearRect(0, 0, w, h);
     ground(visibility);
-    ctx.save();
-    for (const [fx, fy, s, phase] of flakes) {
-      const x = ((fx + Math.sin(time * 0.22 + phase) * 0.019 + 1) % 1) * w,
-        y = ((fy + time * 0.012 * s) % 1) * h;
-      ctx.fillStyle = "rgba(218,239,247,.52)";
-      ctx.fillRect(x, y, s, s);
-    }
-    ctx.restore();
     drawWires(false, visibility);
     if (intro === 1 && spread < 0.0001) {
       ctx.drawImage(still, 0, 0, w, h);
@@ -550,16 +539,16 @@
     star(starAlpha * visibility);
     window.dispatchEvent(frameEvent);
   }
-  // The page displays six frames at a time. Separate their centres in both axes.
+  // These points are the knots on the boughs. Each picture hangs below its knot.
   const photoLayout = [
-    [-0.16, 0.69],
-    [0.35, 0.35],
-    [-0.41, 0.44],
-    [0.21, 0.54],
-    [-0.63, 0.18],
-    [0.08, 0.19],
+    [-0.15, 0.73],
+    [0.37, 0.5],
+    [-0.44, 0.47],
+    [0.18, 0.3],
+    [-0.59, 0.22],
+    [0.69, 0.2],
   ];
-  function anchor(i, n) {
+  function anchor(i) {
     let slot = photoSlots.get(i);
     if (!slot) {
       const [x, y] = photoLayout[i % photoLayout.length],
@@ -576,7 +565,14 @@
     }
     const amount = Math.max(spread, 1 - ease((intro - slot.y * 0.51) / 0.46));
     const [x, y] = drift(slot, amount);
-    return { x, y };
+    const rest = [-0.065, 0.055, -0.03, 0.075, 0.025, -0.07][i % 6];
+    const angle =
+      rest +
+      (reduced
+        ? 0
+        : Math.sin(time * 0.87 + slot.phase) * 0.017 +
+          Math.sin(time * 2.4 + slot.phase) * amount * 0.22);
+    return { x, y, angle };
   }
   function ignite(n, finale) {
     current = n;

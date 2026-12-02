@@ -106,9 +106,11 @@
     try {
       const photos = await window.beaconGiftPhotos(true);
       const lights = Array.from(el("days").children).flatMap((btn, i) =>
-        btn.classList.contains("lit") ? [i] : []);
+        btn.classList.contains("lit") ? [i] : [],
+      );
       const response = await fetch("/api/gifts", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ photos, lights, wish: greeting.value.trim() }),
       });
       if (response.status === 413) throw new RangeError();
@@ -120,11 +122,15 @@
       preparedUrl = manualLink.value = url.href;
       manualLink.hidden = false;
       shareButton.textContent = navigator.share ? "转发给朋友" : "复制链接";
-      status.textContent = "链接已生成，内含 " + photos.length + " 张照片。之后修改树上的照片，可以生成新链接。";
+      status.textContent =
+        "链接已生成，内含 " +
+        photos.length +
+        " 张照片。之后修改树上的照片，可以生成新链接。";
     } catch (error) {
-      status.textContent = error instanceof RangeError
-        ? "照片总量超过单个链接上限（12 MB）。可以减少照片，或按组导出互动网页。"
-        : "链接生成失败，照片仍在此浏览器。请重试，或导出互动网页。";
+      status.textContent =
+        error instanceof RangeError
+          ? "照片总量超过单个链接上限（12 MB）。可以减少照片，或按组导出互动网页。"
+          : "链接生成失败，照片仍在此浏览器。请重试，或导出互动网页。";
     } finally {
       shareButton.disabled = greeting.disabled = false;
     }
@@ -165,6 +171,31 @@
     );
     ctx.restore();
   }
+  function drawSnow(ctx, layer, x, y, width, height) {
+    if (!layer.childElementCount) return;
+    const area = layer.getBoundingClientRect();
+    if (!area.width || !area.height) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, width, height);
+    ctx.clip();
+    for (const flake of layer.children) {
+      const box = flake.getBoundingClientRect();
+      const px = x + ((box.x - area.x + box.width / 2) * width) / area.width;
+      const py = y + ((box.y - area.y + box.height / 2) * height) / area.height;
+      const radius = Math.max(
+        0.65,
+        (box.width * Math.min(width / area.width, height / area.height)) / 2,
+      );
+      const glow = ctx.createRadialGradient(px, py, 0, px, py, radius);
+      glow.addColorStop(0, "#f8fbff");
+      glow.addColorStop(1, "#e0f2ff00");
+      ctx.globalAlpha = Number(flake.style.opacity);
+      ctx.fillStyle = glow;
+      ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+    }
+    ctx.restore();
+  }
   async function postcard() {
     const [background, qr] = await Promise.all([
       imageAt("valley.webp"),
@@ -176,41 +207,22 @@
     const ctx = canvas.getContext("2d");
     cover(ctx, background, 0, 0, 960, 1010);
     await window.beaconAurora.drawCard(ctx, 960, 1010);
+    drawSnow(ctx, el("snowfall"), 0, 0, 960, 1010);
     const tree = el("tree-canvas"),
       bounds = tree.getBoundingClientRect();
     const scale = Math.min(940 / bounds.width, 760 / bounds.height);
     const x = (960 - bounds.width * scale) / 2,
       y = 985 - bounds.height * scale;
     ctx.drawImage(tree, x, y, bounds.width * scale, bounds.height * scale);
-    for (const frame of document.querySelectorAll("#frames .frame")) {
-      const img = frame.querySelector("img");
-      if (!img.complete || !img.naturalWidth) continue;
-      const rect = frame.getBoundingClientRect(),
-        inner = img.getBoundingClientRect();
-      const fx = x + (rect.x - bounds.x) * scale,
-        fy = y + (rect.y - bounds.y) * scale;
-      ctx.fillStyle = "#e4bc78";
-      ctx.fillRect(
-        fx + (rect.width * scale) / 2,
-        fy - 12 * scale,
-        1.5 * scale,
-        12 * scale,
-      );
-      ctx.fillStyle = "#fff1ca";
-      ctx.fillRect(fx, fy, rect.width * scale, rect.height * scale);
-      const iw = inner.width * scale,
-        ih = inner.height * scale;
-      const fit = Math.min(iw / img.naturalWidth, ih / img.naturalHeight);
-      const w = img.naturalWidth * fit,
-        h = img.naturalHeight * fit;
-      ctx.drawImage(
-        img,
-        x + (inner.x - bounds.x) * scale + (iw - w) / 2,
-        y + (inner.y - bounds.y) * scale + (ih - h) / 2,
-        w,
-        h,
-      );
-    }
+    drawSnow(
+      ctx,
+      document.querySelector(".near-snow"),
+      x,
+      y,
+      bounds.width * scale,
+      bounds.height * scale,
+    );
+    await window.beaconDrawPhotos(ctx, x, y, scale);
     ctx.fillStyle = "#f6dbad";
     ctx.font = "26px Georgia, serif";
     ctx.fillText("DECEMBER  18 — 24", 58, 69);
