@@ -708,6 +708,14 @@
     return 1 - ease((elapsed - out - hold) / back);
   }
   function animate(ms) {
+    const opening = document.getElementById("opening");
+    if (opening?.open) {
+      opening.addEventListener("close", () => {
+        start = performance.now() / 1000;
+        frame = requestAnimationFrame(animate);
+      }, { once: true });
+      return;
+    }
     frame = requestAnimationFrame(animate);
     if (document.hidden || !w || ms - lastFrame < (mobile ? 32 : 24)) return;
     const dt = (ms - lastFrame) / 1000;

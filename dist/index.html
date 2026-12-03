@@ -35,8 +35,16 @@
     <script defer src="beacon.js"></script>
     <script defer src="qr.js"></script>
     <script defer src="share.js"></script>
+    <script defer src="opening.js"></script>
   </head>
   <body>
+    <dialog id="opening" aria-labelledby="opening-title" aria-describedby="opening-wish">
+      <div class="opening-sky" aria-hidden="true"><img src="aurora-curtain.webp" alt="" /></div>
+      <canvas id="opening-canvas" aria-hidden="true"></canvas>
+      <div class="opening-brand"><i aria-hidden="true">✧</i><span id="opening-title">七夜灯塔</span></div>
+      <div class="opening-message"><p id="opening-wish" dir="auto"></p></div>
+      <button id="opening-enter" type="button" autofocus>进入雪夜 <span aria-hidden="true">→</span></button>
+    </dialog>
     <img id="fir-texture" src="alpine-fir.webp" alt="" hidden />
     <main class="world">
       <div id="aurora" aria-hidden="true">
