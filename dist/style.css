@@ -752,18 +752,30 @@ dialog::backdrop {
 #opening {
   position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
   margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; color: #eee5cf;
-  background: radial-gradient(ellipse at 43% 60%, #10182a 0%, #070c19 42%, #040610 82%);
+  background: transparent;
 }
-#opening::backdrop { background: #050813; }
-html:has(#opening[open]) { overflow: hidden; }
-body:has(#opening[open]) .snowfall i { animation-play-state: paused; }
-.opening-sky, #opening-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.opening-sky { opacity: 0; transition: opacity 2s ease; }
-.opening-sky img { position: absolute; inset: -7% 0 auto; width: 100%; height: 67%; object-fit: fill; opacity: .74; mix-blend-mode: screen; mask-image: linear-gradient(#000 60%, transparent); }
-#opening[data-lit] .opening-sky { opacity: .8; }
+#opening::backdrop { background: transparent; }
+html[data-intro] { overflow: hidden; }
+#tree-stage { position: absolute; inset: 0; }
+html[data-intro] #tree-stage { will-change: transform; }
+.opening-sky {
+  display: none; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 58%, #15243a, #090f1e 48%, #040712 85%);
+}
+html[data-intro] .opening-sky { display: block; }
+.opening-sky img {
+  position: absolute; inset: -6% 0 auto; width: 100%; height: 66%; object-fit: fill;
+  opacity: 0; mix-blend-mode: screen; mask-image: linear-gradient(#000 60%,transparent);
+  transition: opacity 1.2s ease;
+}
+html[data-intro="formed"] .opening-sky img { opacity: .54; }
+html[data-intro] .world :is(header, footer, .copy, .snowfall) { opacity: 0; }
+html[data-intro="landing"] .opening-sky { opacity: 0; transition: opacity 1.5s ease-in-out; }
+html[data-intro="landing"] .world :is(header, footer, .copy, .snowfall) { opacity: 1; transition: opacity 1.2s .2s ease; }
+html[data-intro="landing"] #opening { opacity: 0; transition: opacity .65s ease-out; }
 .opening-brand { position: absolute; top: max(5vh, env(safe-area-inset-top)); left: 6vw; display: flex; align-items: center; gap: .8em; font: 15px/1.4 "Songti SC","SimSun",serif; letter-spacing: .19em; color: #d9d3c9; }
 .opening-brand i { font: normal 27px/1 Georgia,serif; color: #e9c887; }
-.opening-message { position: absolute; left: 62%; width: 32%; top: 48%; transform: translateY(-50%); max-height: 67%; overflow: auto; scrollbar-width: thin; }
+.opening-message { position: absolute; left: 73%; width: 24%; top: 47%; transform: translateY(-50%); max-height: 67%; overflow: auto; scrollbar-width: thin; }
 #opening-wish { margin: 0; padding: .15em .1em .3em; white-space: pre-wrap; overflow-wrap: anywhere; color: #ffebcb; font: 400 clamp(25px,3.05vw,53px)/1.52 "Beacon Italic","Kaiti SC","STKaiti","KaiTi","Songti SC","SimSun",serif; text-shadow: 0 0 18px #f4c27844; opacity: 0; transform: translateY(9px); transition: opacity 1.4s,transform 1.4s; }
 #opening[data-wish] #opening-wish { opacity: 1; transform: none; }
 #opening-wish.latin { font-size: clamp(39px,4.6vw,84px); line-height: 1.12; }
@@ -771,7 +783,10 @@ body:has(#opening[open]) .snowfall i { animation-play-state: paused; }
 #opening-enter { position: absolute; bottom: max(5.8%, calc(env(safe-area-inset-bottom) + 15px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; min-height: 44px; padding: 8px 22px; border: 1px solid #e7ca936b; border-radius: 30px; background: #111725c9; font-size: 15px; letter-spacing: .1em; color: #f7e6c8; }
 #opening-enter:hover { border-color: #e7ca93; }
 @media (max-width: 650px) and (orientation:portrait) {
-  .opening-message { left: 58%; width: 38%; top: 47%; }
+  #scene { width: 88%; justify-self: end; }
+  .opening-message { left: 48%; width: 46%; top: max(15%, calc(env(safe-area-inset-top) + 68px)); max-height: 25%; transform: none; }
+  #opening:has(.long) .opening-message { top: 7%; max-height: 28%; }
+  #opening:has(.long) .opening-brand { max-width: 35%; }
   #opening-wish { font-size: clamp(21px,5.5vw,33px); }
   #opening-wish.latin { font-size: clamp(34px,8vw,51px); }
   #opening-wish.long { font-size: clamp(15px,4vw,20px); }
@@ -779,4 +794,3 @@ body:has(#opening[open]) .snowfall i { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   #opening-wish, .opening-sky { transition: none; }
 }
-#opening[data-leaving]::backdrop { background: transparent; }

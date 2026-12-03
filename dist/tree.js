@@ -74,6 +74,7 @@
     ornaments = [],
     photoSlots = new Map();
   const frameEvent = new Event("beacon-frame");
+  let formed = false;
   let letters = "",
     requestedLetters = "",
     mappingPending = false,
@@ -708,14 +709,6 @@
     return 1 - ease((elapsed - out - hold) / back);
   }
   function animate(ms) {
-    const opening = document.getElementById("opening");
-    if (opening?.open) {
-      opening.addEventListener("close", () => {
-        start = performance.now() / 1000;
-        frame = requestAnimationFrame(animate);
-      }, { once: true });
-      return;
-    }
     frame = requestAnimationFrame(animate);
     if (document.hidden || !w || ms - lastFrame < (mobile ? 32 : 24)) return;
     const dt = (ms - lastFrame) / 1000;
@@ -772,6 +765,10 @@
     if (finaleAt > 0 && time - finaleAt < 6.2)
       starAlpha = ease((time - finaleAt - 5.36) / 0.56);
     star(starAlpha * visibility);
+    if (!formed && intro === 1 && particles.length) {
+      formed = true;
+      window.dispatchEvent(new Event("beacon-tree-formed"));
+    }
     window.dispatchEvent(frameEvent);
   }
   // These points are the knots on the boughs. Each picture hangs below its knot.
@@ -884,6 +881,8 @@
   }
   window.beaconTree = {
     init,
+    get formed() { return formed; },
+    center() { return { x: cx, y: foot - height / 2 }; },
     anchor,
     scatter,
     setLetters,
