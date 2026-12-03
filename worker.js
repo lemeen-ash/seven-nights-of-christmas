@@ -64,6 +64,8 @@ async function saveGift(request, env) {
     return new Response(null, { status: error instanceof RangeError ? 413 : 400 });
   }
   if (!Array.isArray(data?.photos) || !data.photos.every(validPhoto) ||
+      data.photos.some(p => p.night !== undefined && (!Number.isInteger(p.night) || p.night < 0 || p.night > 6)) ||
+      new Set(data.photos.map((p, i) => p.night ?? i)).size !== data.photos.length ||
       (data.letters !== undefined && (typeof data.letters !== "string" || !/^[A-Za-z ]{0,12}$/.test(data.letters))) ||
       typeof data.wish !== "string" || data.wish.length > 80 || !Array.isArray(data.lights) ||
       data.lights.length > 7 || !data.lights.every(n => Number.isInteger(n) && n >= 0 && n <= 6))
@@ -73,7 +75,7 @@ async function saveGift(request, env) {
     id, wish: data.wish, lights: [...new Set(data.lights)],
     letters: (data.letters || "").trim(),
     ...(data.edition === "calendar" && { edition: "calendar" }),
-    photos: data.photos.map(({ image, ratio }) => ({ image, ratio })),
+    photos: data.photos.map(({ image, ratio, night }) => ({ image, ratio, night })),
   }).replace(/</g, "\\u003c");
   await env.BUCKET.put("gifts/" + id, payload);
   return Response.json({ id, path: invitationPath(id) }, { status: 201, headers: privateHeaders });

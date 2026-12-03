@@ -50,18 +50,19 @@
       const lights = Array.from(el("days").children).flatMap((btn, i) =>
         btn.classList.contains("lit") ? [i] : [],
       );
+      const giftCalendar = calendarOnly || photos.length > 0;
       const payload = JSON.stringify({
         id: crypto.randomUUID(),
-        ...(calendarOnly && { edition: "calendar" }),
+        ...(giftCalendar && { edition: "calendar" }),
         photos,
         letters,
-        lights,
+        lights: photos.length ? [] : lights,
         wish: greeting.value.trim(),
       }).replace(/</g, "\\u003c");
       const html = template
         .replace(
           /(<link\s+rel="canonical"\s+href=")[^"]+/,
-          (_, prefix) => prefix + homepage,
+          (_, prefix) => prefix + new URL(giftCalendar ? "/tree" : "/", publishedOrigin).href,
         )
         .replace(
           "<!--gift-payload-->",
@@ -75,7 +76,7 @@
       );
       const link = document.createElement("a");
       link.href = url;
-      link.download = calendarOnly ? "七夜灯塔-正式日历.html" : "七夜灯塔.html";
+      link.download = giftCalendar ? "七夜灯塔-正式日历.html" : "七夜灯塔.html";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       status.textContent = "网页已导出，含 " + photos.length + " 张照片。";
@@ -147,10 +148,10 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           photos,
-          lights,
+          lights: photos.length ? [] : lights,
           wish: greeting.value.trim(),
           letters: initials.value.trim(),
-          ...(calendarOnly && { edition: "calendar" }),
+          ...((calendarOnly || photos.length > 0) && { edition: "calendar" }),
         }),
       });
       if (response.status === 413) throw new RangeError();
@@ -166,7 +167,7 @@
     } catch (error) {
       status.textContent =
         error instanceof RangeError
-          ? "照片总量超过单个链接上限（12 MB）。可以减少照片，或按组导出互动网页。"
+          ? "照片总量超过单个链接上限（12 MB）。可以减少照片，或导出互动网页。"
           : "链接生成失败，照片仍在此浏览器。请重试，或导出互动网页。";
     } finally {
       shareButton.disabled = greeting.disabled = initials.disabled = false;

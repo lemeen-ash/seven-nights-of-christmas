@@ -768,12 +768,13 @@
   }
   // These points are the knots on the boughs. Each picture hangs below its knot.
   const photoLayout = [
-    [-0.15, 0.73],
-    [0.37, 0.5],
-    [-0.44, 0.47],
-    [0.18, 0.3],
     [-0.59, 0.22],
     [0.69, 0.2],
+    [0.0, 0.17],
+    [0.18, 0.39],
+    [-0.44, 0.47],
+    [0.37, 0.58],
+    [-0.15, 0.73],
   ];
   function anchor(i) {
     let slot = photoSlots.get(i);
@@ -793,7 +794,8 @@
     const amount = Math.max(spread, 1 - ease((intro - slot.y * 0.51) / 0.46));
     let [x, y] = drift(slot, amount);
     if (letterBlend) {
-      x = lerp(x, w * (0.18 + (i % 3) * 0.31), letterBlend);
+      const column = i < 3 ? 0.18 + i * 0.31 : 0.13 + (i - 3) * 0.245;
+      x = lerp(x, w * column, letterBlend);
       y = lerp(y, foot - height * (i < 3 ? 0.92 : 0.22), letterBlend);
     }
     const rest = [-0.065, 0.055, -0.03, 0.075, 0.025, -0.07][i % 6];

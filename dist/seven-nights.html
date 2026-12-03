@@ -177,7 +177,6 @@ header {
   z-index: 2;
 }
 .tools button,
-#photo-group,
 #enable-sound {
   background: #111c32a8;
   border: 1px solid #b2c3d64d;
@@ -285,12 +284,7 @@ h1 {
     filter: brightness(1.09);
   }
 }
-#photo-group {
-  position: absolute;
-  bottom: 4%;
-  right: 3%;
-  font-size: 12px;
-}
+
 footer {
   position: relative;
   z-index: 1;
@@ -777,6 +771,12 @@ dialog::backdrop {
   opacity: 0.5;
 }
 
+.photo-plan { display: flex; justify-content: space-between; gap: 12px; }
+#photo-capacity { color: #e7cb99; font-variant-numeric: tabular-nums; }
+#photo-schedule { display: grid; gap: 4px; max-height: 36vh; overflow: auto; }
+#photo-schedule:not(:empty) { margin-top: 12px; }
+#photo-schedule button { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* Copyright 2009 The Italianno Project Authors (https://github.com/googlefonts/italianno)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
@@ -909,7 +909,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           ></canvas>
           <div id="frames"></div>
         </div>
-        <button id="photo-group" hidden></button>
+
       </section>
       <footer>
         <div class="rail-title">
@@ -969,7 +969,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           生成链接</button
         ><button id="save-card">保存图片贺卡</button>
       </div>
-      <button id="save-web" class="subtle">导出当前组网页</button>
+      <button id="save-web" class="subtle">导出互动网页</button>
       <input id="manual-link" aria-label="长按复制分享链接" readonly hidden />
       <p id="share-status" role="status"></p>
       <img id="card-preview" alt="可长按保存的圣诞贺卡" hidden />
@@ -979,6 +979,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <h2 id="photos-title">挂上照片</h2>
         <button data-close aria-label="关闭">×</button>
       </div>
+      <p class="photo-plan">每晚点灯时出现一张 <span id="photo-capacity">0 / 7</span></p>
       <div class="upload-actions">
         <label class="file-label primary"
           >选择照片（可多选）<input
@@ -1003,6 +1004,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           >
         </div>
       </div>
+      <div id="photo-schedule" aria-label="我安排的照片"></div>
       <p id="photo-status" role="status"></p>
     </dialog>
     <dialog id="viewer" aria-label="照片大图">
@@ -1821,12 +1823,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   }
   // These points are the knots on the boughs. Each picture hangs below its knot.
   const photoLayout = [
-    [-0.15, 0.73],
-    [0.37, 0.5],
-    [-0.44, 0.47],
-    [0.18, 0.3],
     [-0.59, 0.22],
     [0.69, 0.2],
+    [0.0, 0.17],
+    [0.18, 0.39],
+    [-0.44, 0.47],
+    [0.37, 0.58],
+    [-0.15, 0.73],
   ];
   function anchor(i) {
     let slot = photoSlots.get(i);
@@ -1846,7 +1849,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const amount = Math.max(spread, 1 - ease((intro - slot.y * 0.51) / 0.46));
     let [x, y] = drift(slot, amount);
     if (letterBlend) {
-      x = lerp(x, w * (0.18 + (i % 3) * 0.31), letterBlend);
+      const column = i < 3 ? 0.18 + i * 0.31 : 0.13 + (i - 3) * 0.245;
+      x = lerp(x, w * column, letterBlend);
       y = lerp(y, foot - height * (i < 3 ? 0.92 : 0.22), letterBlend);
     }
     const rest = [-0.065, 0.055, -0.03, 0.075, 0.025, -0.07][i % 6];
@@ -2267,7 +2271,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </script>
 <script>(() => {
   const get = (id) => document.getElementById(id);
-  const pageSize = 6;
+  const nights = Array.from({ length: 7 }, (_, i) => i);
+  let lit = new Set();
   const gift = JSON.parse(
     document.getElementById("gift-data")?.textContent || "null",
   );
@@ -2276,8 +2281,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     "seven-night-photo-ornaments" + (gift?.id ? "-" + gift.id : "");
   let photos = [],
     frames = [],
-    page = 0,
-    opened = 0,
+    opened,
+    editing = false,
     largeUrl,
     database;
   function db() {
@@ -2293,15 +2298,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         req.onerror = () => reject(req.error);
       });
     return database;
-  }
-  async function transact(mode, operation) {
-    const database = await db();
-    return new Promise((resolve, reject) => {
-      const tx = database.transaction("photos", mode);
-      const req = operation(tx.objectStore("photos"));
-      tx.oncomplete = () => resolve(req.result);
-      tx.onabort = tx.onerror = () => reject(tx.error || req.error);
-    });
   }
   const rim = 3,
     margin = 6;
@@ -2391,7 +2387,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     );
     frames.forEach((ornament, i) => {
       if (ornament.longest !== longest) paintOrnament(ornament, longest, i);
-      const { x, y, angle } = window.beaconTree.anchor(i);
+      const { x, y, angle } = window.beaconTree.anchor(ornament.item.night);
       Object.assign(ornament, { x, y, angle });
       const left = x - ornament.hitWidth / 2;
       const top =
@@ -2422,39 +2418,54 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     }
     ctx.restore();
   };
-  function render() {
-    for (const f of frames) URL.revokeObjectURL(f.url);
-    frames = [];
-    page = Math.max(0, Math.min(page, Math.ceil(photos.length / pageSize) - 1));
-    get("frames").replaceChildren();
-    photos.slice(page * pageSize, (page + 1) * pageSize).forEach((item, i) => {
-      const node = document.createElement("button"),
-        img = document.createElement("img");
-      const url = URL.createObjectURL(item.thumb);
-      node.className = "frame";
-      node.setAttribute("aria-label", "查看照片 " + item.name);
-      img.src = url;
-      img.alt = "";
-      const art = document.createElement("canvas");
-      art.setAttribute("aria-hidden", "true");
-      node.append(art);
-      const frame = { node, img, art, url, ratio: item.ratio };
-      img.onload = () => {
-        frame.longest = undefined;
-        positions();
-      };
-      node.onclick = (e) => {
-        e.stopPropagation();
-        showPhoto(page * pageSize + i);
-      };
-      get("frames").append(node);
-      frames.push(frame);
-    });
-    positions();
-    get("photo-group").hidden = photos.length <= pageSize;
-    get("photo-group").textContent =
-      "切换挂件 · " + (page + 1) + " / " + Math.ceil(photos.length / pageSize);
+  function createFrame(item, reveal) {
+    const node = document.createElement("button"), img = new Image();
+    const url = URL.createObjectURL(item.thumb);
+    node.className = "frame";
+    node.setAttribute("aria-label", "查看 12 月 " + (18 + item.night) + " 日的照片");
+    const art = document.createElement("canvas");
+    art.setAttribute("aria-hidden", "true");
+    node.append(art);
+    const frame = { node, img, art, url, item, ratio: item.ratio };
+    img.onload = () => {
+      frame.longest = undefined;
+      positions();
+    };
+    img.src = url;
+    node.onclick = (event) => {
+      event.stopPropagation();
+      showPhoto(frame.item, false);
+    };
+    get("frames").append(node);
+    if (reveal && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" });
+    return frame;
   }
+  const byNight = (a, b) => a.night - b.night;
+  const scheduled = () => photos.filter(p => nights.includes(p.night)).sort(byNight);
+  function render(newNight) {
+    const visible = scheduled().filter(p => lit.has(p.night));
+    const previous = frames;
+    frames = visible.map(item => {
+      const existing = previous.find(f => f.item.id === item.id && f.item.gift === item.gift);
+      if (!existing) return createFrame(item, item.night === newNight);
+      existing.item = item;
+      return existing;
+    });
+    for (const old of previous) {
+      if (frames.includes(old)) continue;
+      URL.revokeObjectURL(old.url);
+      old.node.remove();
+    }
+    positions();
+    if (get("viewer").open && !editing && !visible.includes(opened))
+      get("viewer").close();
+  }
+  window.beaconPhotoLights = (lights, newNight) => {
+    if (lights.size === lit.size && [...lights].every(n => lit.has(n))) return;
+    lit = new Set(lights);
+    render(newNight);
+  };
   async function thumbnail(file) {
     const url = URL.createObjectURL(file);
     try {
@@ -2479,17 +2490,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       URL.revokeObjectURL(url);
     }
   }
-  function showPhoto(index) {
-    opened = (index + photos.length) % photos.length;
-    const item = photos[opened];
+  const owned = () => photos.filter(p => !p.gift).sort((a, b) => (a.night ?? 7) - (b.night ?? 7));
+  function gallery() {
+    return editing ? owned() : scheduled().filter(p => lit.has(p.night));
+  }
+  function showPhoto(item, edit = editing) {
+    if (!item) return;
+    editing = edit;
+    opened = item;
     if (largeUrl) URL.revokeObjectURL(largeUrl);
     largeUrl = URL.createObjectURL(item.file);
     get("large-photo").src = largeUrl;
     get("large-photo").alt = item.name;
-    get("photo-count").textContent = opened + 1 + " / " + photos.length;
+    get("photo-count").textContent = item.night == null ? "未排期" : "12 月 " + (18 + item.night) + " 日";
     get("remove-photo").hidden = Boolean(item.gift);
-    get("prev").disabled = get("next").disabled = photos.length <= 1;
+    get("prev").disabled = get("next").disabled = gallery().length <= 1;
     if (!get("viewer").open) get("viewer").showModal();
+  }
+  function movePhoto(step) {
+    const items = gallery();
+    showPhoto(items[(items.indexOf(opened) + step + items.length) % items.length]);
   }
   const enclosed = (gift?.photos || []).map((data, i) => {
     const bytes = Uint8Array.from(atob(data.image.split(",")[1]), (c) =>
@@ -2501,69 +2521,114 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       thumb: blob,
       ratio: data.ratio,
       name: "贺卡照片 " + (i + 1),
+      id: "gift-" + i,
+      night: data.night === undefined ? nights[i] : data.night,
       gift: true,
     };
   });
-  const galleryReady = transact("readonly", (s) => s.getAll())
-    .then((list) => {
-      photos = [...enclosed, ...list];
-      render();
-    })
-    .catch(() => {
-      photos = enclosed;
-      render();
-      get("photo-status").textContent =
-        "浏览器未开放本地存储，请在普通浏览窗口添加照片。";
+  function updateEditor() {
+    const list = get("photo-schedule");
+    list.replaceChildren();
+    for (const item of owned()) {
+      const button = document.createElement("button");
+      const date = item.night == null ? "未排期" : "12/" + (18 + item.night);
+      button.textContent = date + "　" + item.name;
+      button.onclick = () => showPhoto(item, true);
+      list.append(button);
+    }
+    get("photo-capacity").textContent = scheduled().length + " / 7";
+  }
+  // Assign slots inside the write transaction so concurrent tabs cannot claim the same night.
+  async function updateAlbum(add = [], removeId) {
+    const database = await db();
+    return new Promise((resolve, reject) => {
+      const tx = database.transaction("photos", "readwrite");
+      const store = tx.objectStore("photos");
+      const read = store.getAll();
+      let items, added = 0;
+      read.onsuccess = () => {
+        items = read.result.filter(p => p.id !== removeId);
+        if (removeId !== undefined) store.delete(removeId);
+        const used = new Set(enclosed.map(p => p.night));
+        for (const p of items) if (nights.includes(p.night)) used.add(p.night);
+        const available = () => nights.find(n => !used.has(n));
+        // Older albums have no night field. Keep excess originals in the editor.
+        for (const p of items) {
+          if (nights.includes(p.night)) continue;
+          const night = available() ?? null;
+          if (night === p.night) continue;
+          p.night = night;
+          used.add(night);
+          store.put(p);
+        }
+        for (const p of add) {
+          const night = available();
+          if (night === undefined) break;
+          p.night = night;
+          used.add(night);
+          const req = store.add(p);
+          req.onsuccess = () => { p.id = req.result; };
+          items.push(p);
+          added++;
+        }
+      };
+      tx.oncomplete = () => {
+        photos = [...enclosed, ...items];
+        render();
+        updateEditor();
+        resolve(added);
+      };
+      tx.onabort = tx.onerror = () => reject(tx.error);
     });
+  }
+  const galleryReady = updateAlbum().catch(() => {
+    photos = enclosed;
+    render();
+    updateEditor();
+    get("photo-status").textContent = "浏览器未开放本地存储。";
+  });
   get("photo-input").onchange = async (e) => {
-    const input = e.target,
-      files = Array.from(input.files);
+    const input = e.target, files = Array.from(input.files);
     input.value = "";
     input.disabled = true;
     await galleryReady;
-    let ok = 0;
-    for (const file of files) {
-      get("photo-status").textContent = "正在挂上照片…";
-      try {
-        const item = { file, name: file.name, ...(await thumbnail(file)) };
-        item.id = await transact("readwrite", (s) => s.add(item));
-        photos.push(item);
-        ok++;
-      } catch {}
-    }
-    input.disabled = false;
-    page = Math.floor(Math.max(0, photos.length - 1) / pageSize);
-    render();
-    get("photo-status").textContent =
-      ok +
-      " 张已保存。" +
-      (files.length > ok ? "其余照片无法读取或存储空间不足。" : "");
-    if (ok === files.length && ok) {
-      get("photos-dialog").close();
-      window.beaconNotice(ok + " 张照片已挂上树枝");
+    const ready = [];
+    let unreadable = 0;
+    try {
+      for (const file of files) {
+        if (ready.length >= nights.length) break;
+        try { ready.push({ file, name: file.name, ...(await thumbnail(file)) }); }
+        catch { unreadable++; }
+      }
+      const count = await updateAlbum(ready);
+      get("photo-status").textContent = [
+        count ? count + " 张已排期。" : "",
+        files.length > count + unreadable ? "每晚一张，七晚已排满。" : "",
+        unreadable ? unreadable + " 张无法读取。" : "",
+      ].join("");
+    } catch {
+      get("photo-status").textContent = "保存失败，请检查浏览器存储空间。";
+    } finally {
+      input.disabled = false;
     }
   };
   get("add-photo").onclick = () => get("photos-dialog").showModal();
-  get("photo-group").onclick = () => {
-    page = (page + 1) % Math.ceil(photos.length / pageSize);
-    render();
-  };
-  get("prev").onclick = () => showPhoto(opened - 1);
-  get("next").onclick = () => showPhoto(opened + 1);
+  get("prev").onclick = () => movePhoto(-1);
+  get("next").onclick = () => movePhoto(1);
   get("viewer").addEventListener("close", () => {
     get("large-photo").removeAttribute("src");
     if (largeUrl) URL.revokeObjectURL(largeUrl);
     largeUrl = null;
     if (document.activeElement === document.body) {
-      (frames[opened % pageSize]?.node || get("add-photo")).focus();
+      (frames.find(f => f.item === opened)?.node || get("add-photo")).focus();
     }
   });
   get("viewer").addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") showPhoto(opened - 1);
-    if (e.key === "ArrowRight") showPhoto(opened + 1);
+    if (e.key === "ArrowLeft") movePhoto(-1);
+    if (e.key === "ArrowRight") movePhoto(1);
   });
   get("remove-photo").onclick = async () => {
-    const item = photos[opened];
+    const item = opened;
     if (!item || item.gift) return;
     if (
       !(await window.beaconConfirm(
@@ -2575,11 +2640,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       return;
     get("remove-photo").disabled = true;
     try {
-      await transact("readwrite", (s) => s.delete(item.id));
-      photos = photos.filter((p) => p.id !== item.id);
-      render();
-      if (photos.length) showPhoto(Math.min(opened, photos.length - 1));
-      else get("viewer").close();
+      await updateAlbum([], item.id);
+      get("viewer").close();
     } catch {
       window.beaconNotice("移除失败，请重试。");
     } finally {
@@ -2589,9 +2651,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   window.addEventListener("beacon-frame", positions);
   window.beaconGiftPhotos = async (all = false) => {
     await galleryReady;
-    const items = all
-      ? photos.slice()
-      : photos.slice(page * pageSize, (page + 1) * pageSize);
+    const items = scheduled();
     const result = [];
     let size = 0;
     for (const item of items) {
@@ -2616,6 +2676,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         if (all && size > 12 * 1024 * 1024 - 1024) throw new RangeError();
         result.push({
           image,
+          night: item.night,
           ratio: item.ratio,
         });
       } finally {
@@ -2742,7 +2803,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   };
   const calendarOnly =
     document.documentElement.dataset.edition === "calendar" ||
-    window.beaconGift?.edition === "calendar";
+    window.beaconGift?.edition === "calendar" ||
+    Boolean(window.beaconGift?.photos?.length);
   window.beaconCalendarOnly = calendarOnly;
   let forcedDemo = !calendarOnly && Array.isArray(window.beaconGift?.lights),
     demo,
@@ -2807,7 +2869,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function targetNight() {
     return lit.has(selected) ? (firstUnlit() ?? selected) : selected;
   }
-  function render() {
+  function render(newPhotoNight) {
+    window.beaconPhotoLights(lit, newPhotoNight);
     window.beaconAurora.setLevel(lit.size);
     const upcoming = !demo && limit < 0;
     get("date").textContent =
@@ -2899,7 +2962,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       else window.beaconTree.ignite(n, false);
     }
     play(n);
-    render();
+    render(fresh ? n : undefined);
   }
   for (let n = 0; n < 7; n++) {
     const btn = document.createElement("button");
@@ -5494,18 +5557,19 @@ var qrcode = function() {
       const lights = Array.from(el("days").children).flatMap((btn, i) =>
         btn.classList.contains("lit") ? [i] : [],
       );
+      const giftCalendar = calendarOnly || photos.length > 0;
       const payload = JSON.stringify({
         id: crypto.randomUUID(),
-        ...(calendarOnly && { edition: "calendar" }),
+        ...(giftCalendar && { edition: "calendar" }),
         photos,
         letters,
-        lights,
+        lights: photos.length ? [] : lights,
         wish: greeting.value.trim(),
       }).replace(/</g, "\\u003c");
       const html = template
         .replace(
           /(<link\s+rel="canonical"\s+href=")[^"]+/,
-          (_, prefix) => prefix + homepage,
+          (_, prefix) => prefix + new URL(giftCalendar ? "/tree" : "/", publishedOrigin).href,
         )
         .replace(
           "<!--gift-payload-->",
@@ -5519,7 +5583,7 @@ var qrcode = function() {
       );
       const link = document.createElement("a");
       link.href = url;
-      link.download = calendarOnly ? "七夜灯塔-正式日历.html" : "七夜灯塔.html";
+      link.download = giftCalendar ? "七夜灯塔-正式日历.html" : "七夜灯塔.html";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       status.textContent = "网页已导出，含 " + photos.length + " 张照片。";
@@ -5591,10 +5655,10 @@ var qrcode = function() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           photos,
-          lights,
+          lights: photos.length ? [] : lights,
           wish: greeting.value.trim(),
           letters: initials.value.trim(),
-          ...(calendarOnly && { edition: "calendar" }),
+          ...((calendarOnly || photos.length > 0) && { edition: "calendar" }),
         }),
       });
       if (response.status === 413) throw new RangeError();
@@ -5610,7 +5674,7 @@ var qrcode = function() {
     } catch (error) {
       status.textContent =
         error instanceof RangeError
-          ? "照片总量超过单个链接上限（12 MB）。可以减少照片，或按组导出互动网页。"
+          ? "照片总量超过单个链接上限（12 MB）。可以减少照片，或导出互动网页。"
           : "链接生成失败，照片仍在此浏览器。请重试，或导出互动网页。";
     } finally {
       shareButton.disabled = greeting.disabled = initials.disabled = false;

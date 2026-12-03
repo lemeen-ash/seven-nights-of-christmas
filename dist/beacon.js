@@ -84,7 +84,8 @@
   };
   const calendarOnly =
     document.documentElement.dataset.edition === "calendar" ||
-    window.beaconGift?.edition === "calendar";
+    window.beaconGift?.edition === "calendar" ||
+    Boolean(window.beaconGift?.photos?.length);
   window.beaconCalendarOnly = calendarOnly;
   let forcedDemo = !calendarOnly && Array.isArray(window.beaconGift?.lights),
     demo,
@@ -149,7 +150,8 @@
   function targetNight() {
     return lit.has(selected) ? (firstUnlit() ?? selected) : selected;
   }
-  function render() {
+  function render(newPhotoNight) {
+    window.beaconPhotoLights(lit, newPhotoNight);
     window.beaconAurora.setLevel(lit.size);
     const upcoming = !demo && limit < 0;
     get("date").textContent =
@@ -241,7 +243,7 @@
       else window.beaconTree.ignite(n, false);
     }
     play(n);
-    render();
+    render(fresh ? n : undefined);
   }
   for (let n = 0; n < 7; n++) {
     const btn = document.createElement("button");

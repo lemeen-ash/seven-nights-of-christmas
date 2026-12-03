@@ -1,6 +1,7 @@
 (() => {
   const get = (id) => document.getElementById(id);
-  const pageSize = 6;
+  const nights = Array.from({ length: 7 }, (_, i) => i);
+  let lit = new Set();
   const gift = JSON.parse(
     document.getElementById("gift-data")?.textContent || "null",
   );
@@ -9,8 +10,8 @@
     "seven-night-photo-ornaments" + (gift?.id ? "-" + gift.id : "");
   let photos = [],
     frames = [],
-    page = 0,
-    opened = 0,
+    opened,
+    editing = false,
     largeUrl,
     database;
   function db() {
@@ -26,15 +27,6 @@
         req.onerror = () => reject(req.error);
       });
     return database;
-  }
-  async function transact(mode, operation) {
-    const database = await db();
-    return new Promise((resolve, reject) => {
-      const tx = database.transaction("photos", mode);
-      const req = operation(tx.objectStore("photos"));
-      tx.oncomplete = () => resolve(req.result);
-      tx.onabort = tx.onerror = () => reject(tx.error || req.error);
-    });
   }
   const rim = 3,
     margin = 6;
@@ -124,7 +116,7 @@
     );
     frames.forEach((ornament, i) => {
       if (ornament.longest !== longest) paintOrnament(ornament, longest, i);
-      const { x, y, angle } = window.beaconTree.anchor(i);
+      const { x, y, angle } = window.beaconTree.anchor(ornament.item.night);
       Object.assign(ornament, { x, y, angle });
       const left = x - ornament.hitWidth / 2;
       const top =
@@ -155,39 +147,54 @@
     }
     ctx.restore();
   };
-  function render() {
-    for (const f of frames) URL.revokeObjectURL(f.url);
-    frames = [];
-    page = Math.max(0, Math.min(page, Math.ceil(photos.length / pageSize) - 1));
-    get("frames").replaceChildren();
-    photos.slice(page * pageSize, (page + 1) * pageSize).forEach((item, i) => {
-      const node = document.createElement("button"),
-        img = document.createElement("img");
-      const url = URL.createObjectURL(item.thumb);
-      node.className = "frame";
-      node.setAttribute("aria-label", "查看照片 " + item.name);
-      img.src = url;
-      img.alt = "";
-      const art = document.createElement("canvas");
-      art.setAttribute("aria-hidden", "true");
-      node.append(art);
-      const frame = { node, img, art, url, ratio: item.ratio };
-      img.onload = () => {
-        frame.longest = undefined;
-        positions();
-      };
-      node.onclick = (e) => {
-        e.stopPropagation();
-        showPhoto(page * pageSize + i);
-      };
-      get("frames").append(node);
-      frames.push(frame);
-    });
-    positions();
-    get("photo-group").hidden = photos.length <= pageSize;
-    get("photo-group").textContent =
-      "切换挂件 · " + (page + 1) + " / " + Math.ceil(photos.length / pageSize);
+  function createFrame(item, reveal) {
+    const node = document.createElement("button"), img = new Image();
+    const url = URL.createObjectURL(item.thumb);
+    node.className = "frame";
+    node.setAttribute("aria-label", "查看 12 月 " + (18 + item.night) + " 日的照片");
+    const art = document.createElement("canvas");
+    art.setAttribute("aria-hidden", "true");
+    node.append(art);
+    const frame = { node, img, art, url, item, ratio: item.ratio };
+    img.onload = () => {
+      frame.longest = undefined;
+      positions();
+    };
+    img.src = url;
+    node.onclick = (event) => {
+      event.stopPropagation();
+      showPhoto(frame.item, false);
+    };
+    get("frames").append(node);
+    if (reveal && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: "ease-out" });
+    return frame;
   }
+  const byNight = (a, b) => a.night - b.night;
+  const scheduled = () => photos.filter(p => nights.includes(p.night)).sort(byNight);
+  function render(newNight) {
+    const visible = scheduled().filter(p => lit.has(p.night));
+    const previous = frames;
+    frames = visible.map(item => {
+      const existing = previous.find(f => f.item.id === item.id && f.item.gift === item.gift);
+      if (!existing) return createFrame(item, item.night === newNight);
+      existing.item = item;
+      return existing;
+    });
+    for (const old of previous) {
+      if (frames.includes(old)) continue;
+      URL.revokeObjectURL(old.url);
+      old.node.remove();
+    }
+    positions();
+    if (get("viewer").open && !editing && !visible.includes(opened))
+      get("viewer").close();
+  }
+  window.beaconPhotoLights = (lights, newNight) => {
+    if (lights.size === lit.size && [...lights].every(n => lit.has(n))) return;
+    lit = new Set(lights);
+    render(newNight);
+  };
   async function thumbnail(file) {
     const url = URL.createObjectURL(file);
     try {
@@ -212,17 +219,26 @@
       URL.revokeObjectURL(url);
     }
   }
-  function showPhoto(index) {
-    opened = (index + photos.length) % photos.length;
-    const item = photos[opened];
+  const owned = () => photos.filter(p => !p.gift).sort((a, b) => (a.night ?? 7) - (b.night ?? 7));
+  function gallery() {
+    return editing ? owned() : scheduled().filter(p => lit.has(p.night));
+  }
+  function showPhoto(item, edit = editing) {
+    if (!item) return;
+    editing = edit;
+    opened = item;
     if (largeUrl) URL.revokeObjectURL(largeUrl);
     largeUrl = URL.createObjectURL(item.file);
     get("large-photo").src = largeUrl;
     get("large-photo").alt = item.name;
-    get("photo-count").textContent = opened + 1 + " / " + photos.length;
+    get("photo-count").textContent = item.night == null ? "未排期" : "12 月 " + (18 + item.night) + " 日";
     get("remove-photo").hidden = Boolean(item.gift);
-    get("prev").disabled = get("next").disabled = photos.length <= 1;
+    get("prev").disabled = get("next").disabled = gallery().length <= 1;
     if (!get("viewer").open) get("viewer").showModal();
+  }
+  function movePhoto(step) {
+    const items = gallery();
+    showPhoto(items[(items.indexOf(opened) + step + items.length) % items.length]);
   }
   const enclosed = (gift?.photos || []).map((data, i) => {
     const bytes = Uint8Array.from(atob(data.image.split(",")[1]), (c) =>
@@ -234,69 +250,114 @@
       thumb: blob,
       ratio: data.ratio,
       name: "贺卡照片 " + (i + 1),
+      id: "gift-" + i,
+      night: data.night === undefined ? nights[i] : data.night,
       gift: true,
     };
   });
-  const galleryReady = transact("readonly", (s) => s.getAll())
-    .then((list) => {
-      photos = [...enclosed, ...list];
-      render();
-    })
-    .catch(() => {
-      photos = enclosed;
-      render();
-      get("photo-status").textContent =
-        "浏览器未开放本地存储，请在普通浏览窗口添加照片。";
+  function updateEditor() {
+    const list = get("photo-schedule");
+    list.replaceChildren();
+    for (const item of owned()) {
+      const button = document.createElement("button");
+      const date = item.night == null ? "未排期" : "12/" + (18 + item.night);
+      button.textContent = date + "　" + item.name;
+      button.onclick = () => showPhoto(item, true);
+      list.append(button);
+    }
+    get("photo-capacity").textContent = scheduled().length + " / 7";
+  }
+  // Assign slots inside the write transaction so concurrent tabs cannot claim the same night.
+  async function updateAlbum(add = [], removeId) {
+    const database = await db();
+    return new Promise((resolve, reject) => {
+      const tx = database.transaction("photos", "readwrite");
+      const store = tx.objectStore("photos");
+      const read = store.getAll();
+      let items, added = 0;
+      read.onsuccess = () => {
+        items = read.result.filter(p => p.id !== removeId);
+        if (removeId !== undefined) store.delete(removeId);
+        const used = new Set(enclosed.map(p => p.night));
+        for (const p of items) if (nights.includes(p.night)) used.add(p.night);
+        const available = () => nights.find(n => !used.has(n));
+        // Older albums have no night field. Keep excess originals in the editor.
+        for (const p of items) {
+          if (nights.includes(p.night)) continue;
+          const night = available() ?? null;
+          if (night === p.night) continue;
+          p.night = night;
+          used.add(night);
+          store.put(p);
+        }
+        for (const p of add) {
+          const night = available();
+          if (night === undefined) break;
+          p.night = night;
+          used.add(night);
+          const req = store.add(p);
+          req.onsuccess = () => { p.id = req.result; };
+          items.push(p);
+          added++;
+        }
+      };
+      tx.oncomplete = () => {
+        photos = [...enclosed, ...items];
+        render();
+        updateEditor();
+        resolve(added);
+      };
+      tx.onabort = tx.onerror = () => reject(tx.error);
     });
+  }
+  const galleryReady = updateAlbum().catch(() => {
+    photos = enclosed;
+    render();
+    updateEditor();
+    get("photo-status").textContent = "浏览器未开放本地存储。";
+  });
   get("photo-input").onchange = async (e) => {
-    const input = e.target,
-      files = Array.from(input.files);
+    const input = e.target, files = Array.from(input.files);
     input.value = "";
     input.disabled = true;
     await galleryReady;
-    let ok = 0;
-    for (const file of files) {
-      get("photo-status").textContent = "正在挂上照片…";
-      try {
-        const item = { file, name: file.name, ...(await thumbnail(file)) };
-        item.id = await transact("readwrite", (s) => s.add(item));
-        photos.push(item);
-        ok++;
-      } catch {}
-    }
-    input.disabled = false;
-    page = Math.floor(Math.max(0, photos.length - 1) / pageSize);
-    render();
-    get("photo-status").textContent =
-      ok +
-      " 张已保存。" +
-      (files.length > ok ? "其余照片无法读取或存储空间不足。" : "");
-    if (ok === files.length && ok) {
-      get("photos-dialog").close();
-      window.beaconNotice(ok + " 张照片已挂上树枝");
+    const ready = [];
+    let unreadable = 0;
+    try {
+      for (const file of files) {
+        if (ready.length >= nights.length) break;
+        try { ready.push({ file, name: file.name, ...(await thumbnail(file)) }); }
+        catch { unreadable++; }
+      }
+      const count = await updateAlbum(ready);
+      get("photo-status").textContent = [
+        count ? count + " 张已排期。" : "",
+        files.length > count + unreadable ? "每晚一张，七晚已排满。" : "",
+        unreadable ? unreadable + " 张无法读取。" : "",
+      ].join("");
+    } catch {
+      get("photo-status").textContent = "保存失败，请检查浏览器存储空间。";
+    } finally {
+      input.disabled = false;
     }
   };
   get("add-photo").onclick = () => get("photos-dialog").showModal();
-  get("photo-group").onclick = () => {
-    page = (page + 1) % Math.ceil(photos.length / pageSize);
-    render();
-  };
-  get("prev").onclick = () => showPhoto(opened - 1);
-  get("next").onclick = () => showPhoto(opened + 1);
+  get("prev").onclick = () => movePhoto(-1);
+  get("next").onclick = () => movePhoto(1);
   get("viewer").addEventListener("close", () => {
     get("large-photo").removeAttribute("src");
     if (largeUrl) URL.revokeObjectURL(largeUrl);
     largeUrl = null;
     if (document.activeElement === document.body) {
-      (frames[opened % pageSize]?.node || get("add-photo")).focus();
+      (frames.find(f => f.item === opened)?.node || get("add-photo")).focus();
     }
   });
   get("viewer").addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") showPhoto(opened - 1);
-    if (e.key === "ArrowRight") showPhoto(opened + 1);
+    if (e.key === "ArrowLeft") movePhoto(-1);
+    if (e.key === "ArrowRight") movePhoto(1);
   });
   get("remove-photo").onclick = async () => {
-    const item = photos[opened];
+    const item = opened;
     if (!item || item.gift) return;
     if (
       !(await window.beaconConfirm(
@@ -308,11 +369,8 @@
       return;
     get("remove-photo").disabled = true;
     try {
-      await transact("readwrite", (s) => s.delete(item.id));
-      photos = photos.filter((p) => p.id !== item.id);
-      render();
-      if (photos.length) showPhoto(Math.min(opened, photos.length - 1));
-      else get("viewer").close();
+      await updateAlbum([], item.id);
+      get("viewer").close();
     } catch {
       window.beaconNotice("移除失败，请重试。");
     } finally {
@@ -322,9 +380,7 @@
   window.addEventListener("beacon-frame", positions);
   window.beaconGiftPhotos = async (all = false) => {
     await galleryReady;
-    const items = all
-      ? photos.slice()
-      : photos.slice(page * pageSize, (page + 1) * pageSize);
+    const items = scheduled();
     const result = [];
     let size = 0;
     for (const item of items) {
@@ -349,6 +405,7 @@
         if (all && size > 12 * 1024 * 1024 - 1024) throw new RangeError();
         result.push({
           image,
+          night: item.night,
           ratio: item.ratio,
         });
       } finally {

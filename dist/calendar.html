@@ -72,7 +72,7 @@
           ></canvas>
           <div id="frames"></div>
         </div>
-        <button id="photo-group" hidden></button>
+
       </section>
       <footer>
         <div class="rail-title">
@@ -132,7 +132,7 @@
           生成链接</button
         ><button id="save-card">保存图片贺卡</button>
       </div>
-      <button id="save-web" class="subtle">导出当前组网页</button>
+      <button id="save-web" class="subtle">导出互动网页</button>
       <input id="manual-link" aria-label="长按复制分享链接" readonly hidden />
       <p id="share-status" role="status"></p>
       <img id="card-preview" alt="可长按保存的圣诞贺卡" hidden />
@@ -142,6 +142,7 @@
         <h2 id="photos-title">挂上照片</h2>
         <button data-close aria-label="关闭">×</button>
       </div>
+      <p class="photo-plan">每晚点灯时出现一张 <span id="photo-capacity">0 / 7</span></p>
       <div class="upload-actions">
         <label class="file-label primary"
           >选择照片（可多选）<input
@@ -166,6 +167,7 @@
           >
         </div>
       </div>
+      <div id="photo-schedule" aria-label="我安排的照片"></div>
       <p id="photo-status" role="status"></p>
     </dialog>
     <dialog id="viewer" aria-label="照片大图">
