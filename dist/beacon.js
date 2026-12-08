@@ -150,17 +150,37 @@
   function targetNight() {
     return lit.has(selected) ? (firstUnlit() ?? selected) : selected;
   }
+  const nightTitles = [
+    "First Light",
+    "Winter Glow",
+    "Starry Eve",
+    "Solstice Night",
+    "Warm Snow",
+    "Candlelight",
+    "Merry Christmas",
+  ];
   function render(newPhotoNight) {
     window.beaconPhotoLights(lit, newPhotoNight);
     window.beaconAurora.setLevel(lit.size);
+    window.beaconWildlife?.setLightLevel(lit.size);
     const upcoming = !demo && limit < 0;
-    get("date").textContent =
-      "12 月 " +
-      (18 + selected) +
-      " 日　/　第" +
-      "一二三四五六七"[selected] +
-      "夜";
-    if (upcoming) get("date").textContent = "12 月 18 日开灯";
+    const dateEl = get("date");
+    dateEl.hidden = upcoming;
+    dateEl.textContent = upcoming
+      ? ""
+      : "12 月 " +
+        (18 + selected) +
+        " 日　/　第" +
+        "一二三四五六七"[selected] +
+        "夜";
+    const heroTitle = get("hero-title");
+    if (heroTitle) {
+      heroTitle.textContent = upcoming
+        ? "Silent Night"
+        : selected === 6 && !lit.has(6)
+          ? "Silent Night"
+          : nightTitles[selected] || "Silent Night";
+    }
     const target = targetNight();
     get("ignite").disabled = calendarOnly && upcoming;
     get("action").textContent = calendarOnly
@@ -241,6 +261,7 @@
       else save(key, JSON.stringify([...lit]));
       if (n === 6) pendingFinal = true;
       else window.beaconTree.ignite(n, false);
+      window.beaconWildlife?.onIgnite();
     }
     play(n);
     render(fresh ? n : undefined);
@@ -449,6 +470,7 @@
   for (const btn of document.querySelectorAll("[data-close]"))
     btn.onclick = () => btn.closest("dialog").close();
   window.beaconTree.init();
+  window.beaconWildlife?.init();
   window.beaconSound.init();
   mute();
   let dateTimer;

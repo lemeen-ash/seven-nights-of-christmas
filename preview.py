@@ -15,6 +15,13 @@ class Preview(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ASSETS), **kwargs)
 
+    def end_headers(self):
+        if not any(
+            h.lower().startswith(b"cache-control:") for h in getattr(self, "_headers_buffer", [])
+        ):
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def serve(self, head=False):
         host = self.headers.get("Host", "").split(":")[0].lower()
         if host not in ("127.0.0.1", "localhost"):

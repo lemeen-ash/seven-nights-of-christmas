@@ -3,17 +3,23 @@
   if (typeof dialog.showModal !== "function") return;
   const scene = document.getElementById("scene");
   const stage = document.getElementById("tree-stage");
+  const world = document.querySelector("main.world");
+  const message = dialog.querySelector(".opening-message");
   const wish = document.getElementById("opening-wish");
+  const enter = document.getElementById("opening-enter");
+  const title = document.getElementById("opening-title");
+  if (title) title.textContent = String(new Date().getFullYear());
   wish.textContent = document.getElementById("received-wish").textContent.trim() || "圣诞快乐";
   wish.classList.toggle("latin", /^[\x20-\x7e\s]+$/.test(wish.textContent));
   wish.classList.toggle("long", Array.from(wish.textContent).length > 25);
   const quiet = matchMedia("(prefers-reduced-motion: reduce)");
+  const portrait = matchMedia("(max-width: 650px) and (orientation: portrait)");
   const observer = new ResizeObserver(center);
-  let leaving = false, holdUntil = 0, timer, animation;
+  let leaving = false, holdUntil = 0, timer, animation, keyboardExit = false, reading = false;
   const motes = [...dialog.querySelectorAll(".wish-flight i")];
   const rule = dialog.querySelector(".wish-rule");
-  const flightMs = 850;
-  const inkMs = Math.min(2100, 780 + Array.from(wish.textContent).length * 20);
+  const flightMs = 620;
+  const inkMs = Math.min(1850, 680 + Array.from(wish.textContent).length * 18);
   let started = 0, frame, pausedAt = 0, layout;
 
   // The parent stays in the normal layout; only its live canvas and ornaments travel.
@@ -22,8 +28,11 @@
     const box = scene.getBoundingClientRect();
     const view = dialog.getBoundingClientRect();
     const tree = window.beaconTree.center();
-    stage.style.transform = "translate3d(" + (view.left + view.width/2 - box.left - tree.x) +
-      "px," + (view.top + view.height/2 - box.top - tree.y) + "px,0)";
+    const isPortrait = portrait.matches;
+    const targetX = view.left + view.width * (isPortrait ? 0.5 : 0.475);
+    const targetY = view.top + view.height * (isPortrait ? 0.595 : 0.505);
+    stage.style.transform = "translate3d(" + (targetX - box.left - tree.x) +
+      "px," + (targetY - box.top - tree.y) + "px,0)";
     const branch = window.beaconTree.anchor(5);
     const treeBox = stage.getBoundingClientRect();
     const mark = rule.getBoundingClientRect();
@@ -32,7 +41,8 @@
     const pad = parseFloat(style.paddingTop);
     layout = {
       x: treeBox.left + branch.x - view.left, y: treeBox.top + branch.y - view.top,
-      endX: mark.left + 2.5 - view.left, endY: mark.top + 6.5 - view.top,
+      endX: (isPortrait ? mark.left + mark.width / 2 : mark.left + 2.5) - view.left,
+      endY: mark.top + mark.height / 2 - view.top,
       row, pad, rows: Math.max(1, Math.round((wish.clientHeight - pad - parseFloat(style.paddingBottom)) / row)),
     };
   }
@@ -66,9 +76,10 @@
     }
     frame = requestAnimationFrame(writeWish);
   }
-  function leave() {
+  function leave(viaKeyboard = false) {
     if (leaving || !dialog.open) return;
     leaving = true;
+    keyboardExit = Boolean(viaKeyboard);
     clearTimeout(timer);
     stopWriting(false);
     document.documentElement.dataset.intro = "landing";
@@ -81,8 +92,18 @@
   }
   function schedule() {
     clearTimeout(timer);
-    if (leaving || !holdUntil || document.hidden) return;
-    timer = setTimeout(leave, Math.max(0,holdUntil-performance.now()));
+    if (leaving || !holdUntil || document.hidden || reading) return;
+    timer = setTimeout(() => leave(false), Math.max(0, holdUntil - performance.now()));
+  }
+  function holdReading(active) {
+    if (leaving || reading === active) return;
+    reading = active;
+    if (active) {
+      clearTimeout(timer);
+    } else if (holdUntil) {
+      holdUntil = Math.max(holdUntil, performance.now() + 1800);
+      schedule();
+    }
   }
   function visibility() {
     if (!started || leaving) return;
@@ -113,25 +134,44 @@
     schedule();
   }
   dialog.showModal();
+  dialog.focus({preventScroll:true});
   document.documentElement.dataset.intro = "forming";
   center();
   observer.observe(scene);
   observer.observe(dialog);
   observer.observe(wish);
+  document.fonts?.ready.then(center);
+  portrait.addEventListener("change", center);
   window.addEventListener("beacon-tree-formed",formed,{once:true});
   document.addEventListener("visibilitychange",visibility);
-  document.getElementById("opening-enter").onclick = leave;
-  dialog.addEventListener("cancel",event => { event.preventDefault(); leave(); });
+  message.addEventListener("pointerenter", () => holdReading(true));
+  message.addEventListener("pointerleave", () => holdReading(false));
+  message.addEventListener("touchstart", () => holdReading(true), {passive:true});
+  message.addEventListener("touchend", () => holdReading(false), {passive:true});
+  message.addEventListener("touchcancel", () => holdReading(false), {passive:true});
+  message.addEventListener("scroll", () => {
+    if (holdUntil) {
+      holdUntil = Math.max(holdUntil, performance.now() + 2600);
+      schedule();
+    }
+  }, {passive:true});
+  enter.onclick = (event) => leave(event.detail === 0);
+  dialog.addEventListener("cancel",event => { event.preventDefault(); leave(true); });
   dialog.addEventListener("close",()=>{
     clearTimeout(timer);
     stopWriting();
     observer.disconnect();
+    portrait.removeEventListener("change", center);
     window.removeEventListener("beacon-tree-formed",formed);
     document.removeEventListener("visibilitychange",visibility);
     stage.style.removeProperty("transform");
     delete document.documentElement.dataset.intro;
-    const action=document.getElementById("ignite");
-    (action.disabled?document.getElementById("add-photo"):action).focus({preventScroll:true});
+    if (keyboardExit) {
+      const action=document.getElementById("ignite");
+      (action.disabled?document.getElementById("add-photo"):action).focus({preventScroll:true});
+    } else if (world) {
+      world.focus({preventScroll:true});
+    }
   },{once:true});
   if (window.beaconTree.formed) formed();
 })();

@@ -49,6 +49,10 @@
     ctx,
     still,
     halo,
+    snowCool,
+    snowWarm,
+    snowMist,
+    snowClump,
     frame,
     start,
     lastFrame = -100,
@@ -59,7 +63,9 @@
     height = 0,
     radius = 0,
     cx = 0,
-    foot = 0;
+    foot = 0,
+    tipU = 0,
+    tipV = 0.994;
   let scatterAt = -100,
     finaleAt = -100,
     chaseAt = -100,
@@ -67,11 +73,15 @@
   let lit = new Set(),
     intro = 0,
     spread = 0,
-    starAlpha = 0;
+    starAlpha = 0,
+    warmth = 0;
   const particles = [],
     texture = document.getElementById("fir-texture"),
     dust = [],
     ornaments = [],
+    snowPockets = [],
+    embers = [],
+    flurry = [],
     photoSlots = new Map();
   const frameEvent = new Event("beacon-frame");
   let formed = false;
@@ -204,10 +214,36 @@
     const sw = texture.naturalWidth / cols,
       sh = texture.naturalHeight / rows;
     particles.length = 0;
+    snowPockets.length = 0;
+    let tipRow = -1,
+      tipSum = 0,
+      tipCount = 0;
+    const rawPockets = [];
     for (let row = 0; row < rows; row++)
       for (let col = 0; col < cols; col++) {
         const k = (row * cols + col) * 4;
         if (rgba[k + 3] < 6) continue;
+        if (rgba[k + 3] >= 48) {
+          if (tipRow === -1) tipRow = row;
+          if (row <= tipRow + 1) {
+            tipSum += (2 * (col + 0.5)) / cols - 1;
+            tipCount++;
+          }
+        }
+        const rCh = rgba[k],
+          gCh = rgba[k + 1],
+          bCh = rgba[k + 2],
+          aCh = rgba[k + 3];
+        const lum = rCh * 0.29 + gCh * 0.42 + bCh * 0.29;
+        // Identify genuine snow pads sitting on the pine boughs (bright cool-white pixels).
+        if (aCh >= 130 && lum >= 108 && bCh >= rCh - 8 && row > 2 && row < rows - 3) {
+          rawPockets.push({
+            x: (2 * (col + 0.5)) / cols - 1,
+            y: 1 - (row + 0.5) / rows,
+            weight: 0.55 + 0.45 * clamp((lum - 108) / 95),
+            readyAt: 0,
+          });
+        }
         const phase = random() * TAU,
           a = random() * TAU,
           reach = 0.13 + Math.sqrt(random()) * 0.38;
@@ -236,6 +272,15 @@
           color: "rgb(" + tint.join(",") + ")",
         });
       }
+    if (tipCount) {
+      tipU = tipSum / tipCount;
+      tipV = 1 - (tipRow + 0.65) / rows;
+    }
+    const maxPockets = mobile ? 200 : 300;
+    const stride = Math.max(1, Math.floor(rawPockets.length / maxPockets));
+    for (let i = 0; i < rawPockets.length; i += stride) {
+      snowPockets.push(rawPockets[i]);
+    }
     resize();
     mapLetters();
     start = performance.now() / 1000;
@@ -275,6 +320,8 @@
           sy: 0.49 + 0.32 * Math.sin(phase),
           kind: (row + i) % 3,
           scale: 0.73 + 0.45 * random(),
+          sway: 0,
+          swayVel: 0,
         });
       }
     }
@@ -417,11 +464,11 @@
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    height = Math.min(h * 0.95, w * 1.12);
+    height = Math.min(h * 0.895, w * 1.08);
     radius =
       (height * (texture.naturalWidth / texture.naturalHeight || 0.83)) / 2;
     cx = w * 0.5;
-    foot = h * 0.984;
+    foot = h * 0.985;
     still = document.createElement("canvas");
     still.width = canvas.width;
     still.height = canvas.height;
@@ -453,6 +500,56 @@
     c.fillRect(0, 0, 64, 64);
     return texture;
   }
+  function createSnowSprites() {
+    const makeDisc = (size, stops) => {
+      const sprite = document.createElement("canvas");
+      sprite.width = sprite.height = size;
+      const c = sprite.getContext("2d");
+      const mid = size / 2;
+      const g = c.createRadialGradient(mid, mid, 0, mid, mid, mid);
+      for (const [at, col] of stops) g.addColorStop(at, col);
+      c.fillStyle = g;
+      c.fillRect(0, 0, size, size);
+      return sprite;
+    };
+    snowCool = makeDisc(32, [
+      [0, "rgba(246, 250, 255, 0.96)"],
+      [0.34, "rgba(222, 235, 253, 0.78)"],
+      [0.68, "rgba(188, 210, 242, 0.24)"],
+      [1, "rgba(176, 202, 238, 0)"],
+    ]);
+    snowWarm = makeDisc(32, [
+      [0, "rgba(255, 248, 230, 0.95)"],
+      [0.36, "rgba(248, 224, 182, 0.76)"],
+      [0.7, "rgba(226, 186, 126, 0.22)"],
+      [1, "rgba(218, 174, 110, 0)"],
+    ]);
+    snowMist = makeDisc(64, [
+      [0, "rgba(232, 242, 255, 0.36)"],
+      [0.42, "rgba(210, 226, 250, 0.16)"],
+      [0.78, "rgba(190, 212, 244, 0.04)"],
+      [1, "rgba(180, 205, 240, 0)"],
+    ]);
+    // Irregular multi-lobed soft snow cluster so tumbling clumps don't look like circles.
+    snowClump = document.createElement("canvas");
+    snowClump.width = snowClump.height = 36;
+    const c = snowClump.getContext("2d");
+    for (const [ox, oy, r, a] of [
+      [15, 16, 10, 0.92],
+      [21, 19, 8.5, 0.84],
+      [17, 22, 7.5, 0.74],
+      [20, 13, 6.5, 0.68],
+    ]) {
+      const g = c.createRadialGradient(ox, oy, 0, ox, oy, r);
+      g.addColorStop(0, "rgba(242, 247, 255, " + a + ")");
+      g.addColorStop(0.55, "rgba(208, 224, 248, " + (a * 0.62).toFixed(2) + ")");
+      g.addColorStop(1, "rgba(182, 204, 238, 0)");
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(ox, oy, r, 0, TAU);
+      c.fill();
+    }
+  }
   function ground(visibility) {
     if (visibility < 0.01) return;
     ctx.save();
@@ -480,6 +577,407 @@
     ctx.fillStyle = g;
     ctx.globalAlpha = visibility;
     ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+    if (warmth > 0.005) {
+      // Warm amber snow-bounce light pooling under the lower boughs as nights light up.
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      const glowW = Math.min(
+        radius * (0.98 + 0.34 * warmth),
+        Math.max(1, cx - 4),
+        Math.max(1, w - cx - 4),
+      );
+      const glowH = Math.min(height * (0.052 + 0.024 * warmth), Math.max(1, h - foot + height * 0.02));
+      ctx.translate(cx, foot - height * 0.014);
+      ctx.scale(Math.max(1, glowW), Math.max(1, glowH));
+      g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, "rgba(255, 206, 124, " + (0.26 * warmth).toFixed(3) + ")");
+      g.addColorStop(0.42, "rgba(235, 160, 74, " + (0.13 * warmth).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(220, 136, 48, 0)");
+      ctx.globalAlpha = visibility;
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+  }
+  function warmCanopy(visibility) {
+    if (visibility < 0.01 || warmth < 0.005) return;
+    const finalPhase = time - finaleAt;
+    const finale = finalPhase >= 0 && finalPhase < 6.3;
+    const sweep = clamp((finalPhase - 2.75) / 2.7) * 7;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let n = 0; n < 7; n++) {
+      if (!lit.has(n)) continue;
+      let fill = 1;
+      if (current === n && time - chaseAt < 2.1 && !finale)
+        fill = clamp((time - chaseAt) / 1.9);
+      if (finale && n === 6) fill = clamp(sweep - n);
+      if (fill < 0.02) continue;
+      const u = (n + 0.5) / 7;
+      const bandY = foot - height * (0.115 + 0.8 * u);
+      const bandRx = Math.max(12, radius * 0.88 * Math.pow(1 - (0.115 + 0.8 * u), 0.78));
+      const bandRy = Math.max(10, height * 0.115);
+      const pulse = reduced ? 1 : 0.93 + 0.07 * Math.sin(time * 1.2 + n * 1.1);
+      ctx.save();
+      ctx.translate(cx, bandY);
+      ctx.scale(bandRx, bandRy);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      const strength = (n === current ? 0.135 : 0.098) * fill * pulse;
+      g.addColorStop(0, "rgba(255, 206, 128, " + strength.toFixed(3) + ")");
+      g.addColorStop(0.55, "rgba(232, 158, 76, " + (strength * 0.42).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(220, 136, 48, 0)");
+      ctx.globalAlpha = visibility;
+      ctx.fillStyle = g;
+      ctx.fillRect(-1, -1, 2, 2);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  function spawnEmbers(n, finale) {
+    if (reduced || !w) return;
+    const now = performance.now() / 1000;
+    const count = mobile ? 16 : 26;
+    for (let i = 0; i < count; i++) {
+      const t = (i + Math.random()) / count;
+      const [x, y] = ribbonPoint(n, t);
+      embers.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -(16 + Math.random() * 26),
+        size: 0.9 + Math.random() * 1.6,
+        born: now + (finale ? 2.75 + ((n + t) / 7) * 2.55 : t * 1.7),
+        life: 1.55 + Math.random() * 1.25,
+        phase: Math.random() * TAU,
+        bright: Math.random() < 0.45,
+      });
+    }
+    if (finale) {
+      const crownCount = mobile ? 14 : 22;
+      const sx = cx + tipU * radius;
+      const sy = foot - height * tipV - Math.max(8, height * 0.036) * 0.24;
+      for (let i = 0; i < crownCount; i++) {
+        const a = (i / crownCount) * TAU + Math.random() * 0.35;
+        const speed = 14 + Math.random() * 34;
+        embers.push({
+          x: sx,
+          y: sy,
+          vx: Math.cos(a) * speed,
+          vy: Math.sin(a) * speed * 0.72 - 10,
+          size: 1.0 + Math.random() * 1.5,
+          born: now + 5.36 + Math.random() * 0.16,
+          life: 1.4 + Math.random() * 1.1,
+          phase: Math.random() * TAU,
+          bright: true,
+        });
+      }
+    }
+    if (embers.length > 160) embers.splice(0, embers.length - 160);
+  }
+  function stepEmbers(dt, visibility) {
+    if (!embers.length || visibility < 0.01) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (let i = embers.length - 1; i >= 0; i--) {
+      const e = embers[i];
+      const age = time - e.born;
+      if (age < 0) continue;
+      if (age >= e.life) {
+        embers.splice(i, 1);
+        continue;
+      }
+      const p = age / e.life;
+      e.x += (e.vx + Math.sin(time * 3.1 + e.phase) * 11) * dt;
+      e.y += e.vy * dt;
+      e.vy *= Math.exp(-0.55 * dt);
+      e.vx *= Math.exp(-0.9 * dt);
+      const fade = Math.min(1, p * 5.5) * Math.pow(1 - p, 1.35);
+      const twinkle = 0.72 + 0.28 * Math.sin(time * 9 + e.phase);
+      const alpha = visibility * fade * twinkle;
+      if (alpha < 0.01) continue;
+      const sz = e.size * Math.max(0.85, height / 620) * (1 - 0.35 * p);
+      ctx.globalAlpha = alpha * (e.bright ? 0.95 : 0.78);
+      if (e.bright) {
+        ctx.drawImage(halo, e.x - sz * 4.5, e.y - sz * 4.5, sz * 9, sz * 9);
+      }
+      ctx.fillStyle = e.bright ? "#fff4cc" : "#f5c574";
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, sz, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function onTree(x, y) {
+    const rel = (foot - y) / height;
+    return (
+      rel >= -0.03 &&
+      rel <= 1.04 &&
+      Math.abs(x - cx) <= Math.max(16, (1 - rel) * radius * 1.13)
+    );
+  }
+  function brushTree(x, y, vx, vy, activeDrag = false) {
+    if (reduced || !w || spread > 0.15 || document.documentElement.dataset.intro) return;
+    if (!onTree(x, y)) return;
+    const speed = Math.hypot(vx, vy);
+    if (!activeDrag && speed < 8.5) return;
+    const energy = activeDrag
+      ? clamp(speed / 16) * 0.85 + 0.35
+      : clamp((speed - 7) / 26) * 0.42 + 0.14;
+    const pushX = Math.max(-24, Math.min(24, vx));
+
+    // Locate real snow-covered bough pockets near the brush instead of spraying from cursor air.
+    const pocketReach = Math.max(28, radius * (activeDrag ? 0.21 : 0.15));
+    const hits = [];
+    for (const pk of snowPockets) {
+      if (pk.readyAt > time) continue;
+      const px = cx + pk.x * radius;
+      const py = foot - pk.y * height;
+      const d = Math.hypot(px - x, py - y);
+      if (d <= pocketReach) hits.push({ pk, px, py, d });
+    }
+    hits.sort((a, b) => a.d - b.d);
+    const maxHits = activeDrag ? 3 : 2;
+    const chosen = hits.slice(0, maxHits);
+    const scaleH = Math.max(0.75, height / 620);
+
+    for (let hIdx = 0; hIdx < chosen.length; hIdx++) {
+      const { pk, px, py } = chosen[hIdx];
+      pk.readyAt = time + (activeDrag ? 1.45 : 2.15) + Math.random() * 1.15;
+      const groundY = foot - height * (0.008 + Math.random() * 0.038);
+      const band = Math.min(6, Math.max(0, Math.floor(((pk.y - 0.1) / 0.84) * 7)));
+      const nearLit = lit.has(band) || (band > 0 && lit.has(band - 1));
+
+      // 1. Subtle cold-air powder mist puff dislodged right at the snowy bough edge.
+      if (hIdx === 0 && (activeDrag || energy > 0.32)) {
+        flurry.push({
+          kind: "mist",
+          x: px + (Math.random() - 0.5) * 6,
+          y: py + 2 + Math.random() * 4,
+          vx: pushX * 0.22 + (Math.random() - 0.5) * 8,
+          vy: 10 + Math.random() * 12,
+          vt: 22 + Math.random() * 12,
+          drag: 2.2,
+          size: (9 + Math.random() * 7) * scaleH * pk.weight,
+          grow: (18 + Math.random() * 14) * scaleH,
+          alpha: (0.2 + 0.16 * energy) * pk.weight,
+          born: time,
+          life: 0.72 + Math.random() * 0.42,
+          phase: Math.random() * TAU,
+          groundY,
+        });
+      }
+
+      // 2. Small irregular tumbling snow clumps (heavier, faster terminal fall).
+      const clumpCount = activeDrag && pk.weight > 0.68 ? (Math.random() < 0.65 ? 2 : 1) : (Math.random() < 0.45 ? 1 : 0);
+      for (let i = 0; i < clumpCount; i++) {
+        flurry.push({
+          kind: "clump",
+          x: px + (Math.random() - 0.5) * 10,
+          y: py + (Math.random() - 0.3) * 6,
+          vx: pushX * (0.16 + Math.random() * 0.16) + (Math.random() - 0.5) * 14,
+          vy: 6 + Math.random() * 16 + Math.max(0, vy * 0.1),
+          vt: (125 + Math.random() * 58) * scaleH,
+          drag: 1.35 + Math.random() * 0.5,
+          size: (2.6 + Math.random() * 2.1) * scaleH * pk.weight,
+          rot: Math.random() * TAU,
+          rotSpeed: (Math.random() - 0.5) * 5.2,
+          born: time + Math.random() * 0.055,
+          life: 2.8 + Math.random() * 1.4,
+          phase: Math.random() * TAU,
+          groundY,
+          landedAt: -1,
+        });
+      }
+
+      // 3. Staggered cascading powder flakes drifting slowly with air drag & flutter.
+      const flakeCount = Math.round((activeDrag ? 4 : 2) * (0.7 + 0.5 * pk.weight));
+      for (let i = 0; i < flakeCount; i++) {
+        const heavy = Math.random() < 0.35;
+        flurry.push({
+          kind: "flake",
+          x: px + (Math.random() - 0.5) * 16,
+          y: py + (Math.random() - 0.25) * 10,
+          vx: pushX * (0.12 + Math.random() * 0.18) + (Math.random() - 0.5) * 16,
+          vy: 3 + Math.random() * 12,
+          vt: (heavy ? 58 + Math.random() * 34 : 24 + Math.random() * 26) * scaleH,
+          drag: heavy ? 1.8 : 2.8 + Math.random() * 0.9,
+          swayAmp: heavy ? 7 + Math.random() * 6 : 12 + Math.random() * 11,
+          swayFreq: 2.1 + Math.random() * 2.2,
+          size: (heavy ? 1.7 + Math.random() * 1.15 : 0.95 + Math.random() * 0.95) * scaleH,
+          alpha: 0.56 + Math.random() * 0.34,
+          born: time + 0.02 + Math.random() * 0.22,
+          life: (heavy ? 2.4 : 3.1) + Math.random() * 1.6,
+          phase: Math.random() * TAU,
+          groundY,
+          landedAt: -1,
+        });
+      }
+
+      // 4. Rare frost-crystal glint only when brushing a lit branch (no fairy-wand spam).
+      if (nearLit && Math.random() < (activeDrag ? 0.22 : 0.1)) {
+        flurry.push({
+          kind: "glint",
+          x: px + (Math.random() - 0.5) * 14,
+          y: py + (Math.random() - 0.5) * 8,
+          vx: pushX * 0.1 + (Math.random() - 0.5) * 8,
+          vy: 8 + Math.random() * 14,
+          vt: 22 * scaleH,
+          drag: 2.4,
+          size: (1.1 + Math.random() * 0.8) * scaleH,
+          born: time + Math.random() * 0.1,
+          life: 0.75 + Math.random() * 0.55,
+          phase: Math.random() * TAU,
+          groundY,
+        });
+      }
+    }
+    const cap = mobile ? 140 : 210;
+    if (flurry.length > cap) flurry.splice(0, flurry.length - cap);
+
+    // Nudge nearby glass ornaments and hanging photo frames into a gentle pendulum sway.
+    const reach = Math.max(54, radius * 0.42);
+    const impulse = Math.max(-1, Math.min(1, vx / 18)) * (activeDrag ? 1 : 0.45);
+    if (Math.abs(impulse) > 0.04) {
+      for (const p of ornaments) {
+        const [ox, oy] = project(p);
+        const dist = Math.hypot(ox - x, oy - y);
+        if (dist < reach) {
+          const falloff = 1 - dist / reach;
+          p.swayVel = Math.max(-3.6, Math.min(3.6, p.swayVel - impulse * falloff * 1.85));
+        }
+      }
+      const frameReach = Math.max(76, radius * 0.54);
+      for (const slot of photoSlots.values()) {
+        const [fx, fy] = project(slot);
+        const dist = Math.hypot(fx - x, fy - y);
+        if (dist < frameReach) {
+          const falloff = 1 - dist / frameReach;
+          slot.swayVel = Math.max(-2.2, Math.min(2.2, (slot.swayVel || 0) - impulse * falloff * 1.1));
+        }
+      }
+    }
+  }
+  function stepSway(dt) {
+    if (reduced) return;
+    const step = Math.min(dt, 0.05);
+    for (const p of ornaments) {
+      if (Math.abs(p.sway) < 0.0005 && Math.abs(p.swayVel) < 0.0005) {
+        p.sway = 0;
+        p.swayVel = 0;
+        continue;
+      }
+      p.swayVel += (-26 * p.sway - 3.9 * p.swayVel) * step;
+      p.sway = Math.max(-0.48, Math.min(0.48, p.sway + p.swayVel * step));
+    }
+    for (const slot of photoSlots.values()) {
+      const s = slot.sway || 0;
+      const v = slot.swayVel || 0;
+      if (Math.abs(s) < 0.0005 && Math.abs(v) < 0.0005) {
+        slot.sway = 0;
+        slot.swayVel = 0;
+        continue;
+      }
+      slot.swayVel = v + (-18 * s - 3.3 * v) * step;
+      slot.sway = Math.max(-0.28, Math.min(0.28, s + slot.swayVel * step));
+    }
+  }
+  function stepFlurry(dt, visibility) {
+    if (!flurry.length || visibility < 0.01) return;
+    const step = Math.min(dt, 0.05);
+    ctx.save();
+    for (let i = flurry.length - 1; i >= 0; i--) {
+      const f = flurry[i];
+      const age = time - f.born;
+      if (age < 0) continue;
+      if (age >= f.life) {
+        flurry.splice(i, 1);
+        continue;
+      }
+      const p = age / f.life;
+      if (f.kind === "mist") {
+        f.vx *= Math.exp(-f.drag * step);
+        f.vy += (f.vt - f.vy) * (1 - Math.exp(-f.drag * step));
+        f.x += f.vx * step;
+        f.y += f.vy * step;
+        const r = f.size + f.grow * Math.pow(p, 0.72);
+        const alpha = visibility * f.alpha * Math.min(1, p * 6) * Math.pow(1 - p, 1.7);
+        if (alpha > 0.004) {
+          ctx.globalAlpha = alpha;
+          ctx.drawImage(snowMist, f.x - r, f.y - r, r * 2, r * 2);
+        }
+        continue;
+      }
+      if (f.kind === "glint") {
+        f.vx *= Math.exp(-f.drag * step);
+        f.vy += (f.vt - f.vy) * (1 - Math.exp(-f.drag * step));
+        f.x += (f.vx + Math.sin(time * 5 + f.phase) * 5) * step;
+        f.y += f.vy * step;
+        const twinkle = Math.pow(0.5 + 0.5 * Math.sin(time * 13 + f.phase), 2);
+        const alpha = visibility * Math.min(1, p * 7) * Math.pow(1 - p, 1.4) * twinkle * 0.85;
+        if (alpha > 0.01) {
+          ctx.globalAlpha = alpha;
+          const r = f.size * 3.8;
+          ctx.drawImage(halo, f.x - r, f.y - r, r * 2, r * 2);
+        }
+        continue;
+      }
+
+      // Clumps and powder flakes share aerodynamic terminal-velocity fall & soft ground settling.
+      let settleFade = 1;
+      if (f.landedAt >= 0) {
+        const settled = (time - f.landedAt) / 0.32;
+        if (settled >= 1) {
+          flurry.splice(i, 1);
+          continue;
+        }
+        settleFade = 1 - settled;
+      } else {
+        f.vx *= Math.exp(-f.drag * step);
+        f.vy += (f.vt - f.vy) * (1 - Math.exp(-f.drag * step));
+        const flutter = f.kind === "flake"
+          ? Math.sin(time * f.swayFreq + f.phase) * f.swayAmp +
+            Math.cos(time * (f.swayFreq * 0.53) + f.phase * 1.7) * (f.swayAmp * 0.35)
+          : Math.sin(time * 2.8 + f.phase) * 4.5;
+        f.x += (f.vx + flutter) * step;
+        f.y += f.vy * step;
+        if (f.kind === "clump") f.rot += f.rotSpeed * step;
+        if (f.y >= f.groundY) {
+          f.y = f.groundY;
+          f.landedAt = time;
+        }
+      }
+
+      // Catch warm bulb illumination dynamically when passing through a lit tier.
+      const rel = clamp((foot - f.y) / height);
+      const band = Math.min(6, Math.max(0, Math.floor(((rel - 0.1) / 0.84) * 7)));
+      const warmTint = lit.has(band) && Math.abs(f.x - cx) < (1 - rel * 0.85) * radius * 1.05 ? 0.52 : 0;
+      const lifeFade = Math.min(1, age * 9) * Math.pow(1 - p, f.kind === "clump" ? 0.7 : 1.15);
+      const alpha = visibility * lifeFade * settleFade * (f.kind === "clump" ? 0.86 : f.alpha);
+      if (alpha < 0.008) continue;
+
+      if (f.kind === "clump") {
+        const r = f.size * (f.landedAt >= 0 ? 1 + (1 - settleFade) * 0.25 : 1);
+        ctx.save();
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(snowClump, -r * 1.5, -r * 1.5, r * 3, r * 3);
+        if (warmTint) {
+          ctx.globalAlpha = alpha * warmTint * 0.55;
+          ctx.drawImage(snowWarm, -r * 1.35, -r * 1.35, r * 2.7, r * 2.7);
+        }
+        ctx.restore();
+      } else {
+        const r = f.size * 2.15;
+        ctx.globalAlpha = alpha * (1 - warmTint * 0.45);
+        ctx.drawImage(snowCool, f.x - r, f.y - r, r * 2, r * 2);
+        if (warmTint) {
+          ctx.globalAlpha = alpha * warmTint;
+          ctx.drawImage(snowWarm, f.x - r, f.y - r, r * 2, r * 2);
+        }
+      }
+    }
     ctx.restore();
   }
   function goldDust() {
@@ -523,11 +1021,19 @@
       const [x, y] = drift(p, amount);
       const r = Math.max(1.9, height * 0.007 * p.scale) * (1 - 0.27 * amount);
       const colors = ornamentTints[p.kind];
+      const swing = amount < 0.15 ? p.sway || 0 : 0;
+      const hookY = y - r * 2.55;
+      if (Math.abs(swing) > 0.002) {
+        ctx.save();
+        ctx.translate(x, hookY);
+        ctx.rotate(swing);
+        ctx.translate(-x, -hookY);
+      }
       ctx.globalAlpha = arrive;
       ctx.strokeStyle = "#d0aa6b";
       ctx.lineWidth = 0.8;
       ctx.beginPath();
-      ctx.moveTo(x, y - r * 2.55);
+      ctx.moveTo(x, hookY);
       ctx.lineTo(x, y - r);
       ctx.stroke();
       ctx.fillStyle = "#b79867";
@@ -567,6 +1073,7 @@
         TAU,
       );
       ctx.fill();
+      if (Math.abs(swing) > 0.002) ctx.restore();
     }
     ctx.restore();
   }
@@ -681,25 +1188,172 @@
   }
   function star(alpha) {
     if (alpha < 0.01) return;
-    const x = cx,
-      y = foot - height * 0.995,
-      size = Math.max(6, height * 0.031);
+    const x = cx + tipU * radius;
+    const tipY = foot - height * tipV;
+    const baseSize = Math.max(8, height * 0.036);
+    const scale = 0.78 + 0.22 * alpha;
+    const size = baseSize * scale;
+    const y = tipY - size * 0.24;
+    const pulse = reduced ? 1 : 0.9 + 0.1 * Math.sin(time * 1.55);
+    const shimmer = reduced ? 1 : 0.84 + 0.16 * Math.sin(time * 2.4 + 0.9);
     ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#ffe3a2";
-    ctx.shadowColor = "#ffb548";
-    ctx.shadowBlur = size;
+    ctx.translate(x, y);
+
+    // Wide warm atmospheric beacon glow (bounded so it never clips against canvas top)
+    const headroom = Math.max(size * 1.5, y - 2);
+    const bloomR = Math.min(size * 3.6 * (0.94 + 0.06 * pulse), headroom);
+    const bloom = ctx.createRadialGradient(0, 0, 0, 0, 0, bloomR);
+    bloom.addColorStop(0, "rgba(255, 250, 224, 0.76)");
+    bloom.addColorStop(0.24, "rgba(255, 214, 134, 0.42)");
+    bloom.addColorStop(0.58, "rgba(236, 165, 76, 0.12)");
+    bloom.addColorStop(0.86, "rgba(220, 140, 48, 0.02)");
+    bloom.addColorStop(1, "rgba(220, 140, 48, 0)");
+    ctx.globalAlpha = alpha * pulse;
+    ctx.fillStyle = bloom;
     ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5 - Math.PI / 2,
-        r = i % 2 ? size * 0.45 : size;
-      const px = x + r * Math.cos(a),
-        py = y + r * Math.sin(a);
-      if (i) ctx.lineTo(px, py);
-      else ctx.moveTo(px, py);
+    ctx.arc(0, 0, bloomR, 0, TAU);
+    ctx.fill();
+
+    // Whisper-thin golden beacon ripple ring expanding on Night 7 ignition
+    if (!reduced && finaleAt > 0) {
+      const rippleAge = time - finaleAt - 5.36;
+      const maxRing = Math.min(size * 5.0, Math.max(size * 1.9, y - 3));
+      for (const [delay, scaleMul, strength] of [
+        [0, 1, 0.65],
+        [0.26, 0.82, 0.42],
+      ]) {
+        const t = (rippleAge - delay) / 1.95;
+        if (t > 0 && t < 1) {
+          const expand = 1 - Math.pow(1 - t, 2.4);
+          const ringR = size * 0.55 + (maxRing * scaleMul - size * 0.55) * expand;
+          ctx.globalAlpha = alpha * strength * Math.pow(1 - t, 1.65);
+          ctx.strokeStyle = "#ffe8b4";
+          ctx.lineWidth = Math.max(0.45, 1.55 * (1 - t * 0.72));
+          ctx.beginPath();
+          ctx.arc(0, 0, ringR, 0, TAU);
+          ctx.stroke();
+        }
+      }
     }
+
+    // Subtle brass finial stem seating the star onto the fir leader tip
+    ctx.globalAlpha = alpha * 0.92;
+    const stemTop = size * 0.45;
+    const stemBottom = tipY - y + size * 0.22;
+    const stemGrad = ctx.createLinearGradient(-size * 0.12, stemTop, size * 0.12, stemTop);
+    stemGrad.addColorStop(0, "#f5d48c");
+    stemGrad.addColorStop(0.55, "#b77c34");
+    stemGrad.addColorStop(1, "#6b4016");
+    ctx.fillStyle = stemGrad;
+    ctx.beginPath();
+    ctx.moveTo(-size * 0.09, stemTop);
+    ctx.lineTo(size * 0.09, stemTop);
+    ctx.lineTo(size * 0.045, stemBottom);
+    ctx.lineTo(-size * 0.045, stemBottom);
     ctx.closePath();
     ctx.fill();
+
+    // Optical starburst lens spikes (vertical/horizontal + gentle diagonals)
+    const drawRay = (angle, len, thick, strength) => {
+      ctx.save();
+      ctx.rotate(angle);
+      const grad = ctx.createLinearGradient(0, 0, len, 0);
+      grad.addColorStop(0, "rgba(255, 252, 234, 0.92)");
+      grad.addColorStop(0.28, "rgba(255, 224, 152, 0.45)");
+      grad.addColorStop(1, "rgba(255, 200, 110, 0)");
+      ctx.globalAlpha = alpha * strength;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, -thick);
+      ctx.quadraticCurveTo(len * 0.35, -thick * 0.22, len, 0);
+      ctx.quadraticCurveTo(len * 0.35, thick * 0.22, 0, thick);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+    const vLen = Math.min(size * 2.55 * shimmer, Math.max(size * 1.5, y - 3));
+    const hLen = size * 2.15 * shimmer;
+    drawRay(-Math.PI / 2, vLen, size * 0.075, 0.72);
+    drawRay(Math.PI / 2, Math.min(size * 2.15 * shimmer, vLen * 0.92), size * 0.07, 0.58);
+    drawRay(0, hLen, size * 0.068, 0.68);
+    drawRay(Math.PI, hLen, size * 0.068, 0.68);
+    for (let d = 0; d < 4; d++) {
+      drawRay(Math.PI / 4 + (d * Math.PI) / 2, size * 1.18 * pulse, size * 0.045, 0.36);
+    }
+
+    // Sculpted 8-point faceted metallic Bethlehem / Beacon Star
+    // Angles clockwise from top; alternating long cardinal & shorter diagonal tips
+    const tips = [
+      { a: -Math.PI / 2, r: size * 1.38 },
+      { a: -Math.PI / 4, r: size * 0.58 },
+      { a: 0, r: size * 1.04 },
+      { a: Math.PI / 4, r: size * 0.56 },
+      { a: Math.PI / 2, r: size * 1.12 },
+      { a: (3 * Math.PI) / 4, r: size * 0.56 },
+      { a: Math.PI, r: size * 1.04 },
+      { a: (-3 * Math.PI) / 4, r: size * 0.58 },
+    ];
+    const innerR = size * 0.21;
+    ctx.globalAlpha = alpha;
+    for (let i = 0; i < tips.length; i++) {
+      const tip = tips[i];
+      const prevA = tip.a - Math.PI / 8;
+      const nextA = tip.a + Math.PI / 8;
+      const tx = Math.cos(tip.a) * tip.r;
+      const ty = Math.sin(tip.a) * tip.r;
+      const px = Math.cos(prevA) * innerR;
+      const py = Math.sin(prevA) * innerR;
+      const nx = Math.cos(nextA) * innerR;
+      const ny = Math.sin(nextA) * innerR;
+      const isCardinal = i % 2 === 0;
+
+      // Lit bevel facet (catches upper-left light)
+      const litGrad = ctx.createLinearGradient(0, 0, tx, ty);
+      litGrad.addColorStop(0, "#fffdf2");
+      litGrad.addColorStop(0.45, isCardinal ? "#fae09e" : "#efd089");
+      litGrad.addColorStop(1, isCardinal ? "#dfad57" : "#c7913e");
+      ctx.fillStyle = litGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(px, py);
+      ctx.lineTo(tx, ty);
+      ctx.closePath();
+      ctx.fill();
+
+      // Shaded bevel facet (warm burnished bronze for 3D depth)
+      const shadeGrad = ctx.createLinearGradient(0, 0, tx, ty);
+      shadeGrad.addColorStop(0, "#f3cf80");
+      shadeGrad.addColorStop(0.5, isCardinal ? "#c28436" : "#a96e2a");
+      shadeGrad.addColorStop(1, isCardinal ? "#7b4c1b" : "#673d15");
+      ctx.fillStyle = shadeGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(tx, ty);
+      ctx.lineTo(nx, ny);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp specular center ridge
+      ctx.strokeStyle = isCardinal ? "rgba(255, 252, 232, 0.72)" : "rgba(255, 244, 210, 0.45)";
+      ctx.lineWidth = Math.max(0.6, size * 0.032);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(tx * 0.94, ty * 0.94);
+      ctx.stroke();
+    }
+
+    // Incandescent jewel core at the center of the beacon star
+    const coreR = size * 0.42;
+    const core = ctx.createRadialGradient(0, 0, 0, 0, 0, coreR);
+    core.addColorStop(0, "rgba(255, 255, 248, 0.98)");
+    core.addColorStop(0.32, "rgba(255, 240, 188, 0.78)");
+    core.addColorStop(1, "rgba(255, 212, 128, 0)");
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR, 0, TAU);
+    ctx.fill();
+
     ctx.restore();
   }
   function cycle(elapsed, out, hold, back) {
@@ -714,7 +1368,7 @@
     const dt = (ms - lastFrame) / 1000;
     lastFrame = ms;
     time = ms / 1000;
-    intro = reduced ? 1 : clamp((time - start) / 3.45);
+    intro = reduced ? 1 : clamp((time - start) / 2.65);
     const letterScatter = Boolean(
       letterMask && scatterAt > finaleAt && time >= scatterAt,
     );
@@ -746,6 +1400,8 @@
     letterBlend = letterScatter ? ease((spread - 0.25) / 0.75) : 0;
     const visibility =
       (1 - dissolve) * (1 - ease(spread / 0.76)) * ease((intro - 0.55) / 0.45);
+    warmth = reduced ? lit.size / 7 : damp(warmth, lit.size / 7, 3.1, dt);
+    stepSway(dt);
     ctx.clearRect(0, 0, w, h);
     ground(visibility);
     drawWires(false, visibility);
@@ -758,14 +1414,17 @@
     } else if (intro === 1 && spread < 0.0001) {
       ctx.drawImage(still, 0, 0, w, h);
     } else paintParticles(ctx, letterScatter && spread > 0);
+    warmCanopy(visibility);
     drawWires(true, visibility);
     dressBranches();
     goldDust();
+    stepEmbers(dt, visibility);
+    stepFlurry(dt, visibility);
     starAlpha = lit.has(6) ? 1 : 0;
     if (finaleAt > 0 && time - finaleAt < 6.2)
       starAlpha = ease((time - finaleAt - 5.36) / 0.56);
     star(starAlpha * visibility);
-    if (!formed && intro === 1 && particles.length) {
+    if (!formed && intro >= 0.82 && particles.length) {
       formed = true;
       window.dispatchEvent(new Event("beacon-tree-formed"));
     }
@@ -809,7 +1468,8 @@
       (reduced
         ? 0
         : Math.sin(time * 0.87 + slot.phase) * 0.017 +
-          Math.sin(time * 2.4 + slot.phase) * amount * 0.22);
+          Math.sin(time * 2.4 + slot.phase) * amount * 0.22 +
+          (slot.sway || 0));
     return { x, y, angle };
   }
   function ignite(n, finale) {
@@ -820,6 +1480,7 @@
       finaleAt = chaseAt;
       scatterAt = -100;
     }
+    spawnEmbers(n, finale);
   }
   function scatterDuration() {
     return letterMask ? 5.45 : 3.29;
@@ -845,6 +1506,7 @@
     canvas = document.querySelector("#tree-canvas");
     ctx = canvas.getContext("2d");
     halo = createHalo();
+    createSnowSprites();
     inkLights.push(
       makeInkLight("#dee9f4", "#a7bfdf85"),
       makeInkLight("#f4e6cf", "#d9c39c91"),
@@ -865,17 +1527,69 @@
         if (!e.repeat) scatter();
       }
     });
-    canvas.addEventListener("click", (e) => {
+    let pointerDown = false,
+      hasLast = false,
+      dragDist = 0,
+      suppressClick = false,
+      lastX = 0,
+      lastY = 0,
+      lastBrushAt = 0;
+    const canvasPoint = (e) => {
       const box = canvas.getBoundingClientRect();
-      const x = e.clientX - box.left,
-        y = e.clientY - box.top,
-        rel = (foot - y) / height;
-      if (
-        rel >= -0.03 &&
-        rel <= 1.04 &&
-        Math.abs(x - cx) <= Math.max(16, (1 - rel) * radius * 1.13)
-      )
-        scatter();
+      return [e.clientX - box.left, e.clientY - box.top];
+    };
+    canvas.addEventListener("pointerdown", (e) => {
+      pointerDown = true;
+      hasLast = true;
+      dragDist = 0;
+      suppressClick = false;
+      [lastX, lastY] = canvasPoint(e);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      const [x, y] = canvasPoint(e);
+      if (!hasLast) {
+        lastX = x;
+        lastY = y;
+        hasLast = true;
+        return;
+      }
+      const dx = x - lastX,
+        dy = y - lastY;
+      const dist = Math.hypot(dx, dy);
+      if (pointerDown) {
+        dragDist += dist;
+        if (dragDist > 14) suppressClick = true;
+      }
+      if (e.pointerType !== "mouse" && !pointerDown) return;
+      const now = performance.now();
+      const minDist = pointerDown ? 7 : 10;
+      const minInterval = pointerDown ? 36 : 48;
+      if (dist >= minDist && now - lastBrushAt >= minInterval) {
+        brushTree(x, y, dx, dy, pointerDown);
+        lastBrushAt = now;
+        lastX = x;
+        lastY = y;
+      }
+    });
+    const endPointer = () => {
+      pointerDown = false;
+    };
+    canvas.addEventListener("pointerup", endPointer);
+    canvas.addEventListener("pointercancel", () => {
+      pointerDown = false;
+      hasLast = false;
+    });
+    canvas.addEventListener("pointerleave", () => {
+      pointerDown = false;
+      hasLast = false;
+    });
+    canvas.addEventListener("click", (e) => {
+      if (suppressClick) {
+        suppressClick = false;
+        return;
+      }
+      const [x, y] = canvasPoint(e);
+      if (onTree(x, y)) scatter();
     });
     frame = requestAnimationFrame(animate);
   }
@@ -893,6 +1607,7 @@
         current = -1;
         chaseAt = -100;
         finaleAt = -100;
+        embers.length = 0;
       }
     },
   };

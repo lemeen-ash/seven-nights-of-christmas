@@ -263,8 +263,8 @@
     ctx.font = "26px Georgia, serif";
     ctx.fillText("DECEMBER  18 — 24", 58, 69);
     ctx.fillStyle = "#fff3d9";
-    ctx.font = "72px SimSun, serif";
-    ctx.fillText("七夜灯塔", 55, 159);
+    ctx.font = '400 102px "Beacon Italic", Georgia, serif';
+    ctx.fillText(el("hero-title")?.textContent || "Merry Christmas", 54, 166);
     ctx.fillStyle = "#fff4dc";
     ctx.fillRect(0, 1010, 960, 270);
     ctx.fillStyle = "#283449";

@@ -42,6 +42,14 @@ canvas:focus-visible,
   z-index: auto;
   mask-image: radial-gradient(ellipse at center, black 48%, transparent 74%);
 }
+#meadow-wildlife {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
 #aurora {
   position: absolute;
   inset: 0 0 auto;
@@ -183,11 +191,13 @@ header {
 }
 h1 {
   font:
-    500 clamp(56px, 6.8vw, 108px)/1.2 "Songti SC",
-    "SimSun",
+    400 clamp(54px, 6.1vw, 94px)/1.08 "Beacon Italic",
+    Georgia,
     serif;
-  letter-spacing: 0.08em;
-  margin: 14px 0 18px;
+  letter-spacing: 0.015em;
+  color: #faf2e2;
+  text-shadow: 0 4px 22px #050c1db0, 0 0 26px #f4c88424;
+  margin: 10px 0 14px;
 }
 .primary {
   border: 1px solid #f1c27a;
@@ -434,8 +444,9 @@ dialog::backdrop {
     margin: 4px 0;
   }
   h1 {
-    font-size: clamp(41px, 10vw, 61px);
-    margin: 4px 0;
+    font-size: clamp(50px, 13.8vw, 76px);
+    line-height: 1.06;
+    margin: 2px 0 6px;
   }
   .primary {
     padding: 6px 15px;
@@ -531,6 +542,7 @@ dialog::backdrop {
 #received-wish {
   color: #f1d3a1;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
   max-width: 32em;
 }
 #share-status:empty {
@@ -591,6 +603,7 @@ dialog::backdrop {
 }
 #tree-canvas {
   cursor: pointer;
+  touch-action: pan-y;
 }
 #share-scope,
 #confirm-effect {
@@ -754,6 +767,8 @@ dialog::backdrop {
   margin: 0; padding: 0; overflow: hidden; border: 0; border-radius: 0; color: #eee5cf;
   background: transparent;
 }
+#opening:focus,
+.world:focus { outline: none; }
 #opening::backdrop { background: transparent; }
 html[data-intro] { overflow: hidden; }
 #tree-stage { position: absolute; inset: 0; }
@@ -769,14 +784,14 @@ html[data-intro] .opening-sky { display: block; }
   transition: opacity 1.2s ease;
 }
 html[data-intro="formed"] .opening-sky img { opacity: .54; }
-html[data-intro] .world :is(header, footer, .copy, .snowfall) { opacity: 0; }
+html[data-intro] .world :is(header, footer, .copy, .snowfall, #meadow-wildlife) { opacity: 0; }
 html[data-intro="landing"] .opening-sky { opacity: 0; transition: opacity 1.5s ease-in-out; }
-html[data-intro="landing"] .world :is(header, footer, .copy, .snowfall) { opacity: 1; transition: opacity 1.2s .2s ease; }
+html[data-intro="landing"] .world :is(header, footer, .copy, .snowfall, #meadow-wildlife) { opacity: 1; transition: opacity 1.2s .2s ease; }
 html[data-intro="landing"] #opening { opacity: 0; transition: opacity .65s ease-out; }
-.opening-brand { position: absolute; top: max(5vh, env(safe-area-inset-top)); left: 6vw; display: flex; align-items: center; gap: .8em; font: 15px/1.4 "Songti SC","SimSun",serif; letter-spacing: .19em; color: #d9d3c9; }
-.opening-brand i { font: normal 27px/1 Georgia,serif; color: #e9c887; }
-.opening-message { position: absolute; left: 73%; width: 24%; top: 47%; transform: translateY(-50%); max-height: 67%; overflow: auto; scrollbar-width: thin; }
-#opening-wish { margin: 0; padding: .15em .1em .3em; white-space: pre-wrap; overflow-wrap: anywhere; color: #ffebcb; font: 400 clamp(25px,3.05vw,53px)/1.52 "Beacon Italic","Kaiti SC","STKaiti","KaiTi","Songti SC","SimSun",serif; text-shadow: 0 0 18px #f4c27844; opacity: 0; }
+.opening-brand { position: absolute; top: max(5vh, env(safe-area-inset-top)); left: 6vw; display: flex; align-items: center; gap: .65em; font: 400 14px/1.4 Georgia,"Times New Roman",serif; letter-spacing: .32em; color: #e2d8c5; text-shadow: 0 2px 12px #040915b8; }
+.opening-brand i { font: normal 24px/1 Georgia,serif; color: #e9c887; letter-spacing: 0; }
+.opening-message { position: absolute; left: 69%; width: 26%; top: 48%; transform: translateY(-50%); max-height: 67%; overflow: auto; scrollbar-width: thin; }
+#opening-wish { margin: 0; padding: .18em .12em .32em; white-space: pre-wrap; overflow-wrap: break-word; text-wrap: balance; letter-spacing: .04em; color: #ffebcb; font: 400 clamp(34px,3.85vw,64px)/1.46 "Beacon Italic","Liu Jian Mao Cao","Ma Shan Zheng","STXingkai","Xingkai SC","Songti SC","SimSun",serif; text-shadow: 0 2px 16px #040915cc, 0 0 22px #f4c27848; opacity: 0; }
 #opening[data-wish] #opening-wish { opacity: 1; }
 #opening[data-writing] #opening-wish {
   --ink-direction: to right;
@@ -801,20 +816,26 @@ html[data-intro="landing"] #opening { opacity: 0; transition: opacity .65s ease-
 .wish-flight i { position: absolute; top: 0; left: 0; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #ffe8ba; box-shadow: 0 0 6px 1px #e5b36a; opacity: 0; }
 .wish-flight i:first-child { background: #fffae4; box-shadow: 0 0 6px 2px #f8cf80, 0 0 14px 3px #e4af6b60; }
 .wish-flight i:first-child::before { content: ""; position: absolute; inset: -3px 1.4px; background: linear-gradient(transparent,#fff0c9,transparent); }
-#opening-wish.latin { font-size: clamp(39px,4.6vw,84px); line-height: 1.12; }
-#opening-wish.long { font-size: clamp(17px,1.9vw,31px); line-height: 1.55; }
-#opening-enter { position: absolute; bottom: max(5.8%, calc(env(safe-area-inset-bottom) + 15px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; min-height: 44px; padding: 8px 22px; border: 1px solid #e7ca936b; border-radius: 30px; background: #111725c9; font-size: 15px; letter-spacing: .1em; color: #f7e6c8; }
-#opening-enter:hover { border-color: #e7ca93; }
+#opening-wish.latin { font-size: clamp(41px,4.7vw,84px); line-height: 1.14; letter-spacing: .01em; }
+#opening-wish.long { font-size: clamp(23px,2.45vw,38px); line-height: 1.54; }
+#opening-wish.latin.long { font-size: clamp(30px,3.2vw,52px); line-height: 1.22; }
+#opening-enter { position: absolute; bottom: max(5.8%, calc(env(safe-area-inset-bottom) + 15px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 18px; min-height: 44px; padding: 8px 22px; border: 1px solid #e7ca936b; border-radius: 30px; background: #111725b8; backdrop-filter: blur(8px); font-size: 15px; letter-spacing: .1em; color: #f7e6c8; opacity: .72; transition: opacity .6s ease, border-color .25s ease, background-color .25s ease, box-shadow .25s ease; }
+#opening[data-wish] #opening-enter { opacity: 1; }
+#opening-enter:hover { opacity: 1; border-color: #f0d399; background: #162033d4; box-shadow: 0 0 18px #e9bd6428; }
 @media (max-width: 650px) and (orientation:portrait) {
   #scene { width: 88%; justify-self: end; }
-  .opening-message { left: 48%; width: 46%; top: max(15%, calc(env(safe-area-inset-top) + 68px)); max-height: 25%; transform: none; }
-  #opening:has(.long) .opening-message { top: 7%; max-height: 28%; }
-  #opening:has(.long) .opening-brand { max-width: 35%; }
-  #opening-wish { font-size: clamp(21px,5.5vw,33px); }
-  #opening-wish.latin { font-size: clamp(34px,8vw,51px); }
-  #opening-wish.long { font-size: clamp(15px,4vw,20px); }
+  .opening-brand { top: max(3.6vh, calc(env(safe-area-inset-top) + 12px)); left: 50%; transform: translateX(-50%); white-space: nowrap; }
+  .opening-message { left: 50%; transform: translateX(-50%); width: min(86vw, 360px); top: max(11.5vh, calc(env(safe-area-inset-top) + 64px)); max-height: 25%; text-align: center; }
+  #opening:has(.long) .opening-message { top: max(9.8vh, calc(env(safe-area-inset-top) + 54px)); max-height: 30%; }
+  .wish-rule { width: clamp(92px, 30vw, 136px); margin: 0 auto .55rem; }
+  .wish-rule::before { left: 50%; margin-left: -2.5px; }
+  .wish-rule::after { left: 0; right: 0; background: linear-gradient(90deg,#e4bf8100,#e4bf8199 38%,#e4bf8100 46%,#e4bf8100 54%,#e4bf8199 62%,#e4bf8100); transform-origin: center; }
+  #opening-wish { font-size: clamp(30px,8vw,46px); line-height: 1.44; }
+  #opening-wish.latin { font-size: clamp(36px,9vw,54px); line-height: 1.15; }
+  #opening-wish.long { font-size: clamp(21px,5.4vw,27px); line-height: 1.52; }
+  #opening-wish.latin.long { font-size: clamp(27px,6.8vw,38px); line-height: 1.24; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #opening .wish-rule::before, #opening .wish-rule::after, .opening-sky { transition: none; }
+  #opening .wish-rule::before, #opening .wish-rule::after, .opening-sky, #opening-enter { transition: none; }
   .wish-flight { display: none; }
 }
