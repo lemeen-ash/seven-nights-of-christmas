@@ -25,6 +25,7 @@
     generation = 0,
     active = false,
     announced = false,
+    awaitingStart = false,
     muted = false;
   let interval,
     watchdog,
@@ -73,6 +74,18 @@
     emit("ended");
   }
 
+  function completePass() {
+    if (!active || awaitingStart) return;
+    if (score.nights[night].end === null) {
+      finish();
+      return;
+    }
+    // Keep the same listening session so another pass cannot relight the tree.
+    awaitCueStart();
+    if (local()) startLocal();
+    else loadNight();
+  }
+
   function volume(value) {
     const scaled = muted ? 0 : Math.max(0, Math.min(1, value));
     if (scaled === previousVolume) return;
@@ -97,23 +110,26 @@
     if (!playing) return;
     const time = local() ? audio.currentTime : player.getCurrentTime();
     if (!Number.isFinite(time) || time < cue.start - 0.12) return;
-    if (!announced) {
+    if (awaitingStart) {
       // Ignore a stale YouTube clock from the previous selection until the new seek lands.
       if (time > cue.start + 2.5) return;
-      announced = true;
+      awaitingStart = false;
       clearTimeout(watchdog);
-      emit("playing");
+      if (!announced) {
+        announced = true;
+        emit("playing");
+      }
     }
     if (cue.end !== null && time >= cue.end) {
-      finish();
+      completePass();
       return;
     }
     volume(cue.end === null ? 1 : (cue.end - time) / score.fadeSeconds);
   }
 
-  function watch() {
-    clearTimers();
-    interval = setInterval(tick, 70);
+  function awaitCueStart() {
+    awaitingStart = true;
+    clearTimeout(watchdog);
     watchdog = setTimeout(
       () => fail("音源尚未响应，请检查网络或选择本机录音。"),
       15000,
@@ -127,7 +143,7 @@
       audio.addEventListener("timeupdate", tick);
       audio.addEventListener("playing", tick);
       audio.addEventListener("ended", () => {
-        if (active && local()) finish();
+        if (active && local() && audio.ended) completePass();
       });
       audio.addEventListener("error", () => {
         if (active && local())
@@ -216,7 +232,7 @@
         },
         onStateChange(event) {
           if (!active || local()) return;
-          if (event.data === 0 && announced) finish();
+          if (event.data === 0 && player.getPlayerState() === 0) completePass();
           else if (event.data === 1) tick();
         },
         onAutoplayBlocked() {
@@ -274,7 +290,8 @@
     active = true;
     announced = false;
     previousVolume = -1;
-    watch();
+    awaitCueStart();
+    interval = setInterval(tick, 70);
     if (local()) startLocal();
     else startVideo();
   }

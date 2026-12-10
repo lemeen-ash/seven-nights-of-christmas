@@ -339,7 +339,7 @@
       get("choose-sound").hidden = true;
       get("enable-sound").hidden = true;
       get("sound-info").textContent =
-        "正在播放 · 第" + "一二三四五六七"[d.night] + "夜";
+        (d.night === 6 ? "正在播放" : "循环播放") + " · 第" + "一二三四五六七"[d.night] + "夜";
     }
     if (d.state === "blocked") {
       get("enable-sound").hidden = false;

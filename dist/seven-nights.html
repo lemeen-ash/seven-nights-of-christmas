@@ -2805,6 +2805,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     generation = 0,
     active = false,
     announced = false,
+    awaitingStart = false,
     muted = false;
   let interval,
     watchdog,
@@ -2853,6 +2854,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     emit("ended");
   }
 
+  function completePass() {
+    if (!active || awaitingStart) return;
+    if (score.nights[night].end === null) {
+      finish();
+      return;
+    }
+    // Keep the same listening session so another pass cannot relight the tree.
+    awaitCueStart();
+    if (local()) startLocal();
+    else loadNight();
+  }
+
   function volume(value) {
     const scaled = muted ? 0 : Math.max(0, Math.min(1, value));
     if (scaled === previousVolume) return;
@@ -2877,23 +2890,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     if (!playing) return;
     const time = local() ? audio.currentTime : player.getCurrentTime();
     if (!Number.isFinite(time) || time < cue.start - 0.12) return;
-    if (!announced) {
+    if (awaitingStart) {
       // Ignore a stale YouTube clock from the previous selection until the new seek lands.
       if (time > cue.start + 2.5) return;
-      announced = true;
+      awaitingStart = false;
       clearTimeout(watchdog);
-      emit("playing");
+      if (!announced) {
+        announced = true;
+        emit("playing");
+      }
     }
     if (cue.end !== null && time >= cue.end) {
-      finish();
+      completePass();
       return;
     }
     volume(cue.end === null ? 1 : (cue.end - time) / score.fadeSeconds);
   }
 
-  function watch() {
-    clearTimers();
-    interval = setInterval(tick, 70);
+  function awaitCueStart() {
+    awaitingStart = true;
+    clearTimeout(watchdog);
     watchdog = setTimeout(
       () => fail("音源尚未响应，请检查网络或选择本机录音。"),
       15000,
@@ -2907,7 +2923,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       audio.addEventListener("timeupdate", tick);
       audio.addEventListener("playing", tick);
       audio.addEventListener("ended", () => {
-        if (active && local()) finish();
+        if (active && local() && audio.ended) completePass();
       });
       audio.addEventListener("error", () => {
         if (active && local())
@@ -2996,7 +3012,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         },
         onStateChange(event) {
           if (!active || local()) return;
-          if (event.data === 0 && announced) finish();
+          if (event.data === 0 && player.getPlayerState() === 0) completePass();
           else if (event.data === 1) tick();
         },
         onAutoplayBlocked() {
@@ -3054,7 +3070,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     active = true;
     announced = false;
     previousVolume = -1;
-    watch();
+    awaitCueStart();
+    interval = setInterval(tick, 70);
     if (local()) startLocal();
     else startVideo();
   }
@@ -5584,7 +5601,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
       get("choose-sound").hidden = true;
       get("enable-sound").hidden = true;
       get("sound-info").textContent =
-        "正在播放 · 第" + "一二三四五六七"[d.night] + "夜";
+        (d.night === 6 ? "正在播放" : "循环播放") + " · 第" + "一二三四五六七"[d.night] + "夜";
     }
     if (d.state === "blocked") {
       get("enable-sound").hidden = false;
