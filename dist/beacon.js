@@ -87,6 +87,15 @@
     window.beaconGift?.edition === "calendar" ||
     Boolean(window.beaconGift?.photos?.length);
   window.beaconCalendarOnly = calendarOnly;
+  const isRecipient =
+    Boolean(window.beaconGift) ||
+    new URLSearchParams(location.search).get("preview") === "recipient";
+  window.beaconRecipient = isRecipient;
+  if (isRecipient) {
+    document.documentElement.dataset.recipient = "true";
+    const cardBtn = get("save-keepsake-card");
+    if (cardBtn) cardBtn.hidden = false;
+  }
   let forcedDemo = !calendarOnly && Array.isArray(window.beaconGift?.lights),
     demo,
     limit,
@@ -163,6 +172,8 @@
     window.beaconPhotoLights(lit, newPhotoNight);
     window.beaconAurora.setLevel(lit.size);
     window.beaconWildlife?.setLightLevel(lit.size);
+    window.beaconWildlife?.setUnlocked(lit, newPhotoNight !== undefined);
+    window.beaconRituals?.setContext(key, lit, replayRitual);
     const upcoming = !demo && limit < 0;
     const dateEl = get("date");
     dateEl.hidden = upcoming;
@@ -185,7 +196,7 @@
     get("ignite").disabled = calendarOnly && upcoming;
     get("action").textContent = calendarOnly
       ? upcoming
-        ? "尚未开放"
+        ? "12 月 18 日开启"
         : lit.has(target)
           ? "重听当晚音乐"
           : new Date().getDate() > 18 + target
@@ -250,7 +261,7 @@
     get("enable-sound").hidden = true;
     window.beaconSound.play(n);
   }
-  function light(n) {
+  function completeLight(n) {
     if (calendarOnly && (n < 0 || n > limit)) return;
     if (pendingFinal && n !== 6) finale();
     selected = n;
@@ -259,12 +270,53 @@
       lit.add(n);
       if (calendarOnly) save(key + "-night-" + n, "1");
       else save(key, JSON.stringify([...lit]));
-      if (n === 6) pendingFinal = true;
-      else window.beaconTree.ignite(n, false);
+      if (n === 6) {
+        pendingFinal = false;
+        if (!demo) {
+          formalFinaleKey = key;
+          save(key + "-finale", "1");
+        }
+        window.beaconTree.ignite(6, true);
+      } else {
+        window.beaconTree.ignite(n, false);
+      }
+      window.beaconWildlife?.setUnlocked(lit, true);
       window.beaconWildlife?.onIgnite();
     }
     play(n);
     render(fresh ? n : undefined);
+    if (fresh) {
+      window.beaconRituals?.onNightLit(n, lit, true);
+    }
+  }
+  function light(n) {
+    if (calendarOnly && (n < 0 || n > limit)) return;
+    selected = n;
+    const fresh = !lit.has(n);
+    if (fresh && window.beaconRituals) {
+      render();
+      window.beaconRituals.start(n, () => completeLight(n));
+      return;
+    }
+    completeLight(n);
+  }
+  function replayRitual(n) {
+    if (!window.beaconRituals) return;
+    window.beaconRituals.start(
+      n,
+      () => {
+        if (n === 6) {
+          window.beaconTree.ignite(6, true);
+          window.beaconRituals.triggerMeteorShower();
+          window.beaconWildlife?.celebrate?.();
+          play(6);
+        } else {
+          window.beaconNotice("已重温第" + "一二三四五六七"[n] + "夜小互动 ✦");
+        }
+        render();
+      },
+      { replay: true },
+    );
   }
   for (let n = 0; n < 7; n++) {
     const btn = document.createElement("button");
@@ -310,11 +362,14 @@
       selected = 0;
       save(key, "[]");
       window.beaconTree.setLit([]);
+      window.beaconWildlife?.setUnlocked(lit, false);
+      window.beaconRituals?.clearStickers(key);
     }
     render();
   };
   function mute() {
     window.beaconSound.setMuted(muted);
+    window.beaconRituals?.setMuted(muted);
     get("mute").setAttribute("aria-pressed", String(muted));
     get("mute").textContent = muted ? "取消静音" : "静音";
   }
@@ -346,8 +401,10 @@
       get("sound-info").textContent = d.reason;
     }
     if (d.state === "unavailable") {
-      get("choose-sound").hidden = false;
-      window.beaconNotice(d.reason);
+      if (!isRecipient) {
+        get("choose-sound").hidden = false;
+        window.beaconNotice(d.reason);
+      }
       get("sound-info").textContent = d.reason;
     }
     if (d.state === "ended") get("sound-info").textContent = "当晚片段已结束。";
@@ -437,40 +494,54 @@
       dialog.showModal();
     });
   };
-  const info = get("photo-info");
-  const wrap = info.parentElement;
-  let pinned = false;
-  function showTip(open) {
-    get("storage-tip").hidden = !open;
-    info.setAttribute("aria-expanded", String(open));
-  }
-  function dismissTip() {
-    pinned = false;
-    showTip(false);
-  }
-  info.onfocus = () => showTip(true);
-  info.onblur = dismissTip;
-  wrap.onpointerenter = (e) => {
-    if (e.pointerType === "mouse") showTip(true);
-  };
-  wrap.onpointerleave = () => {
-    if (!pinned && document.activeElement !== info) showTip(false);
-  };
-  info.onclick = () => {
-    pinned = !pinned;
-    showTip(pinned);
-  };
-  get("photos-dialog").addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !get("storage-tip").hidden) {
-      e.preventDefault();
-      dismissTip();
+  function bindInfoTooltip(btnId, tipId, dialogId) {
+    const infoBtn = get(btnId);
+    const tip = get(tipId);
+    const dlg = get(dialogId);
+    if (!infoBtn || !tip || !dlg) return;
+    const wrap = infoBtn.parentElement;
+    let pinned = false;
+    function showTip(open) {
+      tip.hidden = !open;
+      infoBtn.setAttribute("aria-expanded", String(open));
     }
-  });
-  get("photos-dialog").addEventListener("close", dismissTip);
+    function dismissTip() {
+      pinned = false;
+      showTip(false);
+    }
+    infoBtn.onfocus = () => showTip(true);
+    infoBtn.onblur = dismissTip;
+    wrap.onpointerenter = (e) => {
+      if (e.pointerType === "mouse") showTip(true);
+    };
+    wrap.onpointerleave = () => {
+      if (!pinned && document.activeElement !== infoBtn) showTip(false);
+    };
+    infoBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      pinned = !pinned;
+      showTip(pinned);
+    };
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !tip.hidden) {
+        e.preventDefault();
+        dismissTip();
+      }
+    });
+    dlg.addEventListener("close", dismissTip);
+  }
+  bindInfoTooltip("photo-info", "storage-tip", "photos-dialog");
+  bindInfoTooltip("notes-info", "notes-tip", "share-dialog");
   for (const btn of document.querySelectorAll("[data-close]"))
     btn.onclick = () => btn.closest("dialog").close();
+  const keepsakesBtn = get("open-keepsakes");
+  if (keepsakesBtn) {
+    keepsakesBtn.onclick = () => window.beaconRituals?.openKeepsakes(lit, replayRitual);
+  }
   window.beaconTree.init();
   window.beaconWildlife?.init();
+  window.beaconRituals?.init();
   window.beaconSound.init();
   mute();
   let dateTimer;

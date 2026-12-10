@@ -14,10 +14,35 @@
   )
     .trim()
     .slice(0, 80);
+  const isRecipient = Boolean(window.beaconRecipient || window.beaconGift);
   const greeting = el("greeting");
   const initials = el("particle-letters");
   const preview = el("preview-letters");
-  initials.value = window.beaconGift?.letters || "";
+  const noteInputs = Array.from({ length: 6 }, (_, i) => el("custom-note-" + i));
+  const finaleInput = el("custom-finale");
+  if (isRecipient) {
+    // Keep secret gift letters, notes, and finale letter hidden from edit inputs (zero spoilers)
+    window.beaconTree.setLetters((window.beaconGift?.letters || "").trim());
+  } else {
+    initials.value = window.beaconGift?.letters || "";
+    const savedNotes = window.beaconRituals?.getSavedCustomNotes?.() || [];
+    noteInputs.forEach((inp, i) => {
+      if (!inp) return;
+      inp.value = (savedNotes[i] || "").slice(0, 80);
+    });
+    if (finaleInput) {
+      finaleInput.value = (window.beaconRituals?.getSavedCustomFinale?.() || "").slice(0, 240);
+    }
+  }
+  function collectCustomKeepsakes() {
+    const notes = noteInputs.map((inp) => (inp ? inp.value.trim().slice(0, 80) : ""));
+    const finaleLetter = finaleInput ? finaleInput.value.trim().slice(0, 240) : "";
+    return { notes, finaleLetter };
+  }
+  function syncCustomKeepsakes() {
+    const { notes, finaleLetter } = collectCustomKeepsakes();
+    window.beaconRituals?.saveCustomKeepsakes?.(notes, finaleLetter);
+  }
   function applyLetters() {
     const valid = initials.validity.patternMismatch === false;
     initials.setCustomValidity(
@@ -26,23 +51,43 @@
     preview.disabled = !valid || !initials.value.trim();
     if (valid) window.beaconTree.setLetters(initials.value.trim());
   }
-  applyLetters();
+  if (!isRecipient) applyLetters();
   const status = el("share-status");
   if (incoming) {
     el("received-wish").textContent = incoming;
     el("received-wish").hidden = false;
   }
   greeting.value = incoming;
+  async function resolveEmbeddedAudio() {
+    const src = document.documentElement.dataset.soundtrack || "";
+    if (!src) return "";
+    if (src.startsWith("data:audio/")) return src;
+    try {
+      const resp = await fetch(src);
+      if (!resp.ok) return "";
+      const blob = await resp.blob();
+      return await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(typeof reader.result === "string" ? reader.result : "");
+        reader.onerror = () => resolve("");
+        reader.readAsDataURL(blob);
+      });
+    } catch {
+      return "";
+    }
+  }
   const exportWeb = el("save-web");
   exportWeb.hidden = location.protocol === "file:";
   exportWeb.onclick = async () => {
     if (!initials.reportValidity()) return;
     const letters = initials.value.trim();
     exportWeb.disabled = true;
+    status.textContent = "正在打包互动网页…";
     try {
-      const [response, photos] = await Promise.all([
+      const [response, photos, embeddedAudio] = await Promise.all([
         fetch("seven-nights.html"),
         window.beaconGiftPhotos(),
+        resolveEmbeddedAudio(),
       ]);
       if (!response.ok) throw Error("template");
       const template = await response.text();
@@ -51,6 +96,8 @@
         btn.classList.contains("lit") ? [i] : [],
       );
       const giftCalendar = calendarOnly || photos.length > 0;
+      const { notes, finaleLetter } = collectCustomKeepsakes();
+      const hasNotes = notes.some(Boolean);
       const payload = JSON.stringify({
         id: crypto.randomUUID(),
         ...(giftCalendar && { edition: "calendar" }),
@@ -58,8 +105,10 @@
         letters,
         lights: photos.length ? [] : lights,
         wish: greeting.value.trim(),
+        ...(hasNotes && { notes }),
+        ...(finaleLetter && { finaleLetter }),
       }).replace(/</g, "\\u003c");
-      const html = template
+      let html = template
         .replace(
           /(<link\s+rel="canonical"\s+href=")[^"]+/,
           (_, prefix) => prefix + new URL(giftCalendar ? "/tree" : "/", publishedOrigin).href,
@@ -71,6 +120,12 @@
             payload +
             "<\/script>",
         );
+      if (embeddedAudio) {
+        html = html.replace(
+          '<html lang="zh-CN">',
+          () => '<html lang="zh-CN" data-soundtrack="' + embeddedAudio + '">',
+        );
+      }
       const url = URL.createObjectURL(
         new Blob([html], { type: "text/html;charset=utf-8" }),
       );
@@ -79,7 +134,8 @@
       link.download = giftCalendar ? "七夜灯塔-正式日历.html" : "七夜灯塔.html";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-      status.textContent = "网页已导出，含 " + photos.length + " 张照片。";
+      status.textContent =
+        "网页已导出，含 " + photos.length + " 张照片" + (embeddedAudio ? "与内置原曲。" : "。");
     } catch {
       status.textContent = "网页导出失败，请重试或改为保存图片贺卡。";
     } finally {
@@ -102,7 +158,17 @@
   }
   greeting.addEventListener("input", resetLink);
   initials.addEventListener("input", () => {
-    applyLetters();
+    if (!isRecipient) applyLetters();
+    resetLink();
+  });
+  noteInputs.forEach((inp) =>
+    inp?.addEventListener("input", () => {
+      syncCustomKeepsakes();
+      resetLink();
+    }),
+  );
+  finaleInput?.addEventListener("input", () => {
+    syncCustomKeepsakes();
     resetLink();
   });
   preview.onclick = () => {
@@ -143,6 +209,8 @@
       const lights = Array.from(el("days").children).flatMap((btn, i) =>
         btn.classList.contains("lit") ? [i] : [],
       );
+      const { notes, finaleLetter } = collectCustomKeepsakes();
+      const hasNotes = notes.some(Boolean);
       const response = await fetch("/api/gifts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -151,6 +219,8 @@
           lights: photos.length ? [] : lights,
           wish: greeting.value.trim(),
           letters: initials.value.trim(),
+          ...(hasNotes && { notes }),
+          ...(finaleLetter && { finaleLetter }),
           ...((calendarOnly || photos.length > 0) && { edition: "calendar" }),
         }),
       });
@@ -171,7 +241,7 @@
           : "链接生成失败，照片仍在此浏览器。请重试，或导出互动网页。";
     } finally {
       shareButton.disabled = greeting.disabled = initials.disabled = false;
-      applyLetters();
+      if (!isRecipient) applyLetters();
     }
   };
   async function imageAt(src) {
@@ -243,6 +313,7 @@
     const ctx = canvas.getContext("2d");
     cover(ctx, background, 0, 0, 960, 1010);
     await window.beaconAurora.drawCard(ctx, 960, 1010);
+    window.beaconRituals?.drawSkyOnCard?.(ctx, 960, 1010);
     drawSnow(ctx, el("snowfall"), 0, 0, 960, 1010);
     const tree = el("tree-canvas"),
       bounds = tree.getBoundingClientRect();
@@ -259,6 +330,8 @@
       bounds.height * scale,
     );
     await window.beaconDrawPhotos(ctx, x, y, scale);
+    window.beaconRituals?.drawStickersOnCanvas?.(ctx, x, y, scale);
+    window.beaconWildlife?.drawCard?.(ctx, 960, 1010);
     ctx.fillStyle = "#f6dbad";
     ctx.font = "26px Georgia, serif";
     ctx.fillText("DECEMBER  18 — 24", 58, 69);
@@ -308,6 +381,7 @@
     );
   }
   let lastImage;
+  let lastRecipientImage;
   el("save-card").onclick = async () => {
     const btn = el("save-card");
     btn.disabled = true;
@@ -329,6 +403,36 @@
       btn.disabled = false;
     }
   };
+  const recipientCardBtn = el("save-keepsake-card");
+  const cardDialog = el("card-dialog");
+  const recipientPreview = el("recipient-card-preview");
+  if (recipientCardBtn && cardDialog && recipientPreview) {
+    recipientCardBtn.onclick = async () => {
+      recipientCardBtn.disabled = true;
+      try {
+        const blob = await postcard();
+        if (lastRecipientImage) URL.revokeObjectURL(lastRecipientImage);
+        lastRecipientImage = URL.createObjectURL(blob);
+        recipientPreview.src = lastRecipientImage;
+        cardDialog.showModal();
+        const link = document.createElement("a");
+        link.href = lastRecipientImage;
+        link.download = "七夜灯塔-圣诞贺卡.jpg";
+        link.click();
+      } catch {
+        window.beaconNotice?.("贺卡生成失败，请稍后重试。");
+      } finally {
+        recipientCardBtn.disabled = false;
+      }
+    };
+    cardDialog.addEventListener("close", () => {
+      if (lastRecipientImage) {
+        recipientPreview.removeAttribute("src");
+        URL.revokeObjectURL(lastRecipientImage);
+        lastRecipientImage = null;
+      }
+    });
+  }
   dialog.addEventListener("close", () => {
     if (lastImage) {
       el("card-preview").hidden = true;

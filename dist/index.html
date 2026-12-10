@@ -38,6 +38,7 @@
     <script defer src="photos.js"></script>
     <script defer src="aurora.js"></script>
     <script defer src="wildlife.js"></script>
+    <script defer src="rituals.js"></script>
     <script defer src="beacon.js"></script>
     <script defer src="qr.js"></script>
     <script defer src="share.js"></script>
@@ -60,9 +61,14 @@
         <img src="aurora-arc.webp" alt="" />
         <img src="aurora-curtain.webp" alt="" />
       </div>
+      <canvas id="sky-magic" aria-hidden="true"></canvas>
       <div class="snowfall" id="snowfall" aria-hidden="true"></div>
       <header>
         <div class="tools">
+          <button id="open-keepsakes" aria-haspopup="dialog">
+            ✦ 小笺 <span id="keepsake-count">0/7</span>
+          </button>
+          <button id="save-keepsake-card" hidden>保存贺卡</button>
           <button id="add-photo" aria-haspopup="dialog">挂上照片</button>
           <button id="open-share" aria-haspopup="dialog">分享这棵树</button>
         </div>
@@ -89,11 +95,42 @@
               aria-label="让圣诞树散开再聚拢"
             ></canvas>
             <div id="frames"></div>
+            <div id="tree-stickers" aria-hidden="true"></div>
           </div>
         </div>
 
       </section>
       <canvas id="meadow-wildlife" aria-hidden="true"></canvas>
+      <div id="ritual-stage" hidden>
+        <canvas id="ritual-canvas"></canvas>
+        <div id="ritual-hud">
+          <div class="ritual-hud-text">
+            <strong id="ritual-title"></strong>
+            <span id="ritual-hint"></span>
+          </div>
+          <div class="ritual-hud-actions">
+            <button type="button" id="ritual-skip">跳过</button>
+            <button type="button" id="ritual-close" aria-label="暂不点亮">×</button>
+          </div>
+        </div>
+        <div id="sticker-tray" hidden>
+          <div id="sticker-tray-list" role="listbox" aria-label="选择圣诞树贴纸"></div>
+          <div class="sticker-tray-actions">
+            <button type="button" id="sticker-undo" disabled>撤销</button>
+            <button type="button" id="sticker-done" class="primary" disabled>挂好了 ✦</button>
+          </div>
+        </div>
+      </div>
+      <aside id="keepsake-reveal" role="status" aria-live="polite" hidden>
+        <div class="keepsake-reveal-top">
+          <span id="keepsake-reveal-date"></span>
+        </div>
+        <p id="keepsake-reveal-text"></p>
+        <div class="keepsake-reveal-actions">
+          <button type="button" id="keepsake-reveal-close" class="primary">收进礼盒</button>
+        </div>
+      </aside>
+      <button type="button" id="envelope-prompt" hidden>✦ 拆开平安夜信封</button>
       <footer>
         <div class="rail-title">
           <span id="calendar-title">十二月</span
@@ -129,21 +166,57 @@
         <h2 id="share-title">分享这棵树</h2>
         <button data-close aria-label="关闭分享">×</button>
       </div>
-      <label for="greeting">祝福（选填）</label>
+      <label for="greeting">祝福</label>
       <textarea rows="2" maxlength="80" id="greeting"></textarea>
-      <label for="particle-letters">粒子字母（选填）</label>
+      <label for="particle-letters">粒子字母</label>
       <div class="letter-editor">
         <input
           id="particle-letters"
           maxlength="12"
           pattern="[A-Za-z ]{0,12}"
           title="最多 12 个英文字母或空格"
-          placeholder="如 Joy"
+          placeholder="Joy"
           autocomplete="off"
           spellcheck="false"
         />
-        <button type="button" id="preview-letters" disabled>预览字形</button>
+        <button type="button" id="preview-letters" disabled>预览</button>
       </div>
+      <details class="custom-notes-box" id="custom-notes-details">
+        <summary>
+          <span>定制小笺与信封</span>
+          <span class="info-wrap notes-info-wrap">
+            <button
+              type="button"
+              id="notes-info"
+              aria-label="小笺定制说明"
+              aria-describedby="notes-tip"
+              aria-expanded="false"
+              aria-controls="notes-tip"
+            >
+              ⓘ
+            </button>
+            <span id="notes-tip" role="tooltip" hidden
+              >每晚点亮后解锁，留空使用默认文案。</span
+            >
+          </span>
+        </summary>
+        <div class="custom-notes-grid">
+          <label for="custom-note-0">12/18</label>
+          <input id="custom-note-0" maxlength="80" />
+          <label for="custom-note-1">12/19</label>
+          <input id="custom-note-1" maxlength="80" />
+          <label for="custom-note-2">12/20</label>
+          <input id="custom-note-2" maxlength="80" />
+          <label for="custom-note-3">12/21</label>
+          <input id="custom-note-3" maxlength="80" />
+          <label for="custom-note-4">12/22</label>
+          <input id="custom-note-4" maxlength="80" />
+          <label for="custom-note-5">12/23</label>
+          <input id="custom-note-5" maxlength="80" />
+          <label for="custom-finale">12/24 信封</label>
+          <textarea id="custom-finale" rows="4" maxlength="240"></textarea>
+        </div>
+      </details>
       <p id="share-scope">
         生成链接会上传全部照片的副本，持有链接的人均可查看。
       </p>
@@ -162,15 +235,15 @@
         <h2 id="photos-title">挂上照片</h2>
         <button data-close aria-label="关闭">×</button>
       </div>
-      <p class="photo-plan">每晚点灯时出现一张 <span id="photo-capacity">0 / 7</span></p>
       <div class="upload-actions">
         <label class="file-label primary"
-          >选择照片（可多选）<input
+          >选择照片<input
             id="photo-input"
             type="file"
             accept="image/*"
             multiple
         /></label>
+        <span id="photo-capacity" aria-label="已安排照片数">0 / 7</span>
         <div class="info-wrap">
           <button
             type="button"
@@ -183,7 +256,7 @@
             ⓘ
           </button>
           <span id="storage-tip" role="tooltip" hidden
-            >照片保存在此浏览器。生成分享链接时才会上传副本。</span
+            >每晚点灯出现一张。照片保存在此浏览器，生成分享链接时才会上传副本。</span
           >
         </div>
       </div>
@@ -222,6 +295,148 @@
         >
       </p>
       <button class="subtle" id="clear-audio" hidden>恢复默认音源</button>
+    </dialog>
+    <dialog id="keepsake-dialog" aria-labelledby="keepsake-title">
+      <div class="dialog-head">
+        <h2 id="keepsake-title">冬夜小笺</h2>
+        <button data-close aria-label="关闭礼盒">×</button>
+      </div>
+      <div id="keepsake-list"></div>
+    </dialog>
+    <dialog id="envelope-dialog" tabindex="-1" aria-labelledby="envelope-title">
+      <h2 id="envelope-title" class="visually-hidden">平安夜信封</h2>
+      <button type="button" class="envelope-close" data-close aria-label="关闭信封">×</button>
+      <div id="envelope-card" class="envelope-card">
+        <div class="envelope-shell">
+          <div class="envelope-lining" aria-hidden="true"></div>
+          <svg class="envelope-folds" viewBox="0 0 440 290" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="env-wing-l" x1="0" y1="0" x2="1" y2="0.6">
+                <stop offset="0%" stop-color="#172b4d" />
+                <stop offset="100%" stop-color="#0f1e38" />
+              </linearGradient>
+              <linearGradient id="env-wing-r" x1="1" y1="0" x2="0" y2="0.6">
+                <stop offset="0%" stop-color="#192e52" />
+                <stop offset="100%" stop-color="#0e1d36" />
+              </linearGradient>
+              <linearGradient id="env-pocket" x1="0.5" y1="0" x2="0.5" y2="1">
+                <stop offset="0%" stop-color="#1b3258" />
+                <stop offset="55%" stop-color="#132442" />
+                <stop offset="100%" stop-color="#0c182d" />
+              </linearGradient>
+              <linearGradient id="env-gold" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#fbe4ac" stop-opacity="0.72" />
+                <stop offset="50%" stop-color="#d7a455" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#fbe4ac" stop-opacity="0.72" />
+              </linearGradient>
+            </defs>
+            <!-- Side folded wings -->
+            <polygon points="0,0 220,150 0,290" fill="url(#env-wing-l)" />
+            <polygon points="440,0 220,150 440,290" fill="url(#env-wing-r)" />
+            <!-- Subtle crease shadows along wings -->
+            <line x1="0" y1="0" x2="220" y2="150" stroke="#060d1c" stroke-opacity="0.55" stroke-width="1.5" />
+            <line x1="440" y1="0" x2="220" y2="150" stroke="#060d1c" stroke-opacity="0.55" stroke-width="1.5" />
+            <!-- Overlapping bottom envelope pocket -->
+            <polygon points="0,290 220,136 440,290" fill="url(#env-pocket)" />
+            <polyline points="2,289 220,137 438,289" fill="none" stroke="url(#env-gold)" stroke-width="1.1" />
+            <!-- Gold-foil inset stationery border & bottom corner flourishes -->
+            <rect x="11" y="11" width="418" height="268" rx="6" fill="none" stroke="url(#env-gold)" stroke-width="0.9" />
+            <g fill="#f6d899" opacity="0.65">
+              <path d="M24 266 l2.5 -6 l2.5 6 l-2.5 2 z" />
+              <path d="M416 266 l-2.5 -6 l-2.5 6 l2.5 2 z" />
+              <circle cx="24" cy="268" r="1.4" />
+              <circle cx="416" cy="268" r="1.4" />
+            </g>
+          </svg>
+          <div class="envelope-flap-wrap" aria-hidden="true">
+            <svg class="envelope-flap-svg" viewBox="0 0 440 176" preserveAspectRatio="none">
+              <defs>
+                <linearGradient id="env-flap-grad" x1="0.5" y1="0" x2="0.5" y2="1">
+                  <stop offset="0%" stop-color="#203963" />
+                  <stop offset="68%" stop-color="#152848" />
+                  <stop offset="100%" stop-color="#10203a" />
+                </linearGradient>
+                <linearGradient id="env-flap-gold" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#f7da9a" stop-opacity="0.35" />
+                  <stop offset="50%" stop-color="#fff0c2" stop-opacity="0.92" />
+                  <stop offset="100%" stop-color="#f7da9a" stop-opacity="0.35" />
+                </linearGradient>
+              </defs>
+              <path d="M0,0 L440,0 L232,162 Q220,171 208,162 Z" fill="url(#env-flap-grad)" />
+              <path d="M3,2 L209,160 Q220,168 231,160 L437,2" fill="none" stroke="url(#env-flap-gold)" stroke-width="1.35" />
+              <path d="M16,6 L211,150 Q220,157 229,150 L424,6" fill="none" stroke="url(#env-flap-gold)" stroke-opacity="0.36" stroke-width="0.75" />
+            </svg>
+          </div>
+          <button type="button" id="envelope-seal" class="wax-seal" aria-label="拆开平安夜信封">
+            <svg class="wax-seal-svg" viewBox="0 0 112 112" aria-hidden="true">
+              <defs>
+                <radialGradient id="wax-body" cx="36%" cy="30%" r="72%">
+                  <stop offset="0%" stop-color="#e2525e" />
+                  <stop offset="36%" stop-color="#b52635" />
+                  <stop offset="76%" stop-color="#7c1220" />
+                  <stop offset="100%" stop-color="#4e0913" />
+                </radialGradient>
+                <radialGradient id="wax-well" cx="42%" cy="38%" r="65%">
+                  <stop offset="0%" stop-color="#a8202e" />
+                  <stop offset="72%" stop-color="#7c1320" />
+                  <stop offset="100%" stop-color="#5d0c17" />
+                </radialGradient>
+                <linearGradient id="wax-gold" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#fff8dc" />
+                  <stop offset="45%" stop-color="#f4cf82" />
+                  <stop offset="100%" stop-color="#c38735" />
+                </linearGradient>
+              </defs>
+              <!-- Hand-poured organic wax seal silhouette -->
+              <path
+                d="M56,7 C67,6 76,12 84,18 C93,24 102,32 103,44 C105,55 103,68 97,78 C91,89 82,98 70,101 C58,105 45,105 34,99 C22,93 13,85 10,72 C7,60 7,47 13,35 C18,24 27,16 38,11 C44,8 50,7 56,7 Z"
+                fill="url(#wax-body)"
+                stroke="#f5d38c"
+                stroke-opacity="0.34"
+                stroke-width="1.2"
+              />
+              <!-- Glossy poured-wax specular rim highlight -->
+              <path
+                d="M24,33 C30,20 43,14 58,14 C70,14 80,20 87,29"
+                fill="none"
+                stroke="#ffbdc2"
+                stroke-opacity="0.38"
+                stroke-width="2.4"
+                stroke-linecap="round"
+              />
+              <!-- Stamped raised inner collar & recessed wax well -->
+              <circle cx="56" cy="56" r="34" fill="none" stroke="#e86470" stroke-opacity="0.45" stroke-width="3.2" />
+              <circle cx="56" cy="56" r="32.5" fill="url(#wax-well)" stroke="#4f0a13" stroke-opacity="0.72" stroke-width="1.6" />
+              <circle cx="56" cy="56" r="28" fill="none" stroke="url(#wax-gold)" stroke-opacity="0.58" stroke-width="0.9" stroke-dasharray="2.2 2.8" />
+              <!-- Embossed 8-point metallic gold Beacon Star -->
+              <g fill="url(#wax-gold)">
+                <path d="M56,31 L59.4,50.5 L78,56 L59.4,61.5 L56,81 L52.6,61.5 L34,56 L52.6,50.5 Z" />
+                <path d="M56,41 L58.4,52.8 L69,43 L59.2,53.6 L71,56 L59.2,58.4 L69,69 L58.4,59.2 L56,71 L53.6,59.2 L43,69 L52.8,58.4 L41,56 L52.8,53.6 L43,43 L53.6,52.8 Z" opacity="0.88" />
+              </g>
+              <circle cx="56" cy="56" r="3.4" fill="#fffdf2" />
+            </svg>
+          </button>
+        </div>
+        <div class="envelope-letter">
+          <div class="envelope-letter-frame" aria-hidden="true">
+            <svg viewBox="0 0 400 320" preserveAspectRatio="none">
+              <rect x="8" y="8" width="384" height="304" rx="5" fill="none" stroke="#c89b52" stroke-opacity="0.52" stroke-width="1" />
+              <rect x="13" y="13" width="374" height="294" rx="3" fill="none" stroke="#c89b52" stroke-opacity="0.26" stroke-width="0.75" />
+            </svg>
+          </div>
+          <p class="envelope-letter-head" lang="en">Merry Christmas</p>
+          <div class="envelope-letter-rule" aria-hidden="true"><i></i></div>
+          <p id="envelope-letter-body"></p>
+          <span class="envelope-letter-mark" aria-hidden="true">✧</span>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="card-dialog" aria-labelledby="card-dialog-title">
+      <div class="dialog-head">
+        <h2 id="card-dialog-title">圣诞贺卡</h2>
+        <button data-close aria-label="关闭贺卡">×</button>
+      </div>
+      <img id="recipient-card-preview" alt="圣诞贺卡" />
     </dialog>
     <dialog
       id="confirm-dialog"

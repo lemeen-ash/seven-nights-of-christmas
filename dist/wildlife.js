@@ -35,6 +35,8 @@
   const animals = [];
   const trails = [];
   const ripples = [];
+  const unlockedKinds = { bunny: false, fox: false, deer: false };
+  let unlocksInitialized = false;
 
   function makeGlowSprite(core, mid, outer, size = 36) {
     const c = document.createElement("canvas");
@@ -211,6 +213,7 @@
 
     animals.push({
       kind: "deer",
+      reveal: unlockedKinds.deer ? 1 : 0,
       x: lerp(zones.deer[0], zones.deer[1], mobile ? 0.44 : 0.76),
       depth: mobile ? 0.52 : 0.42,
       facing: 1,
@@ -234,6 +237,7 @@
 
     animals.push({
       kind: "bunny",
+      reveal: unlockedKinds.bunny ? 1 : 0,
       x: lerp(zones.bunny[0], zones.bunny[1], mobile ? 0.62 : 0.58),
       depth: mobile ? 0.84 : 0.76,
       facing: 1,
@@ -260,6 +264,7 @@
     if (!mobile) {
       animals.push({
         kind: "bunny",
+        reveal: unlockedKinds.bunny ? 1 : 0,
         x: lerp(zones.bunny[0], zones.bunny[1], 0.42),
         depth: 0.88,
         facing: 1,
@@ -286,6 +291,7 @@
 
     animals.push({
       kind: "fox",
+      reveal: unlockedKinds.fox ? 1 : 0,
       x: lerp(zones.fox[0], zones.fox[1], mobile ? 0.52 : 0.44),
       depth: mobile ? 0.74 : 0.76,
       facing: mobile ? -1 : 1,
@@ -556,6 +562,9 @@
     if (pointer.active && time - pointer.lastAt > 4.5) pointer.active = false;
 
     for (const a of animals) {
+      const targetRev = unlockedKinds[a.kind] ? 1 : 0;
+      a.reveal = reduced ? targetRev : damp(a.reveal ?? 0, targetRev, targetRev ? 3.2 : 6, dt);
+      if (a.reveal < 0.01 && !targetRev) continue;
       if (reduced) continue;
       a.phase += dt;
       a.flipScale = damp(a.flipScale, a.facing, 11, dt);
@@ -1547,6 +1556,7 @@
     const y = clientY - wb.top;
     if (y < meadowTop - 60 || y > meadowBottom + 24) return;
     for (const a of animals) {
+      if (!unlockedKinds[a.kind] || (a.reveal ?? 0) < 0.4) continue;
       const ay = snowY(a.depth);
       const hitR = a.kind === "deer" ? 46 : 34;
       const hitY = ay - (a.kind === "deer" ? 26 : 15);
@@ -1608,9 +1618,14 @@
 
     const ordered = [...animals].sort((a, b) => a.depth - b.depth);
     for (const a of ordered) {
+      const rev = a.reveal ?? 0;
+      if (rev < 0.015) continue;
+      ctx.save();
+      ctx.globalAlpha = rev;
       if (a.kind === "deer") drawDeer(a, dt);
       else if (a.kind === "bunny") drawBunny(a, dt);
       else if (a.kind === "fox") drawFox(a, dt);
+      ctx.restore();
     }
 
     drawTrails(dt);
@@ -1658,14 +1673,170 @@
     requestAnimationFrame(animate);
   }
 
+  function burstArrival(kind) {
+    if (reduced || !w) return;
+    const tint = kind === "bunny" ? "ice" : kind === "fox" ? "amber" : "gold";
+    for (const a of animals) {
+      if (a.kind !== kind) continue;
+      const ay = snowY(a.depth);
+      a.bloomAmt = 1;
+      emitRipple(a.x, ay, (kind === "deer" ? 36 : 26) * depthScale(a.depth), tint);
+      for (let i = 0; i < 14; i++) {
+        const ang = (i / 14) * TAU + rand(-0.2, 0.2);
+        const spd = rand(14, 38);
+        emitTrail(
+          a.x + rand(-10, 10),
+          ay - rand(10, kind === "deer" ? 42 : 24),
+          Math.cos(ang) * spd,
+          -rand(16, 42),
+          rand(1.0, 2.0),
+          rand(1.0, 1.8),
+          tint,
+          i % 3 === 0,
+        );
+      }
+      if (kind === "bunny") {
+        a.state = "stand_look";
+        a.facing = treeX >= a.x ? 1 : -1;
+        a.timer = rand(2.5, 4.0);
+      } else if (kind === "deer") {
+        a.state = "admire";
+        a.facing = treeX >= a.x ? 1 : -1;
+        a.timer = rand(4.5, 6.5);
+      } else if (kind === "fox") {
+        a.state = "sit";
+        a.facing = treeX >= a.x ? 1 : -1;
+        a.timer = rand(3.5, 5.5);
+      }
+    }
+  }
+
   window.beaconWildlife = {
     init,
     setLightLevel(count) {
       targetWarmth = clamp(count / 7);
     },
+    setUnlocked(litSet, animateNew = true) {
+      const next = {
+        bunny: Boolean(litSet && litSet.has(0)),
+        fox: Boolean(litSet && litSet.has(1)),
+        deer: Boolean(litSet && litSet.has(2)),
+      };
+      for (const kind of ["bunny", "fox", "deer"]) {
+        const was = unlockedKinds[kind];
+        unlockedKinds[kind] = next[kind];
+        if (!unlocksInitialized || !animateNew) {
+          for (const a of animals) {
+            if (a.kind === kind) a.reveal = next[kind] ? 1 : 0;
+          }
+        } else if (!was && next[kind]) {
+          burstArrival(kind);
+        }
+      }
+      unlocksInitialized = true;
+    },
+    getAnchor(kind) {
+      const a = animals.find((it) => it.kind === kind);
+      if (!a || !w) return { x: w * 0.32, y: h * 0.78 };
+      return { x: a.x, y: snowY(a.depth) - (kind === "deer" ? 18 : 10) };
+    },
+    celebrate() {
+      if (reduced) return;
+      for (const a of animals) {
+        if (!unlockedKinds[a.kind]) continue;
+        a.bloomAmt = 1;
+        const ay = snowY(a.depth);
+        const tint = a.kind === "bunny" ? "ice" : a.kind === "fox" ? "amber" : "gold";
+        emitRipple(a.x, ay, 30 * depthScale(a.depth), tint);
+        if (a.kind === "bunny") {
+          const dest = pickTarget(a);
+          startBunnyHop(a, lerp(a.x, dest.x, 0.35), a.depth, 1, true);
+        } else if (a.kind === "deer") {
+          a.state = "admire";
+          a.facing = treeX >= a.x ? 1 : -1;
+          a.timer = 6.5;
+        } else if (a.kind === "fox") {
+          a.state = "sit";
+          a.facing = treeX >= a.x ? 1 : -1;
+          a.timer = 6.5;
+        }
+      }
+    },
+    drawCard(targetCtx, cw, ch) {
+      if (!targetCtx || !cw || !ch) return;
+      if (!sprGold) initSprites();
+      if (!animals.length) populate();
+      const savedCtx = ctx,
+        savedW = w,
+        savedH = h,
+        savedMobile = mobile,
+        savedTop = meadowTop,
+        savedBottom = meadowBottom;
+      try {
+        ctx = targetCtx;
+        w = 1360;
+        h = ch;
+        mobile = false;
+        meadowTop = ch * 0.905;
+        meadowBottom = ch * 0.978;
+
+        // Art-directed foreground snowfield poses flanking the centered postcard pine tree
+        const specs = [
+          { kind: "fox",   x: cw * 0.145, depth: 0.68, facing: 1,  sizeMul: 1.12 },
+          { kind: "bunny", x: cw * 0.255, depth: 0.85, facing: 1,  sizeMul: 1.02 },
+          { kind: "bunny", x: cw * 0.745, depth: 0.88, facing: -1, sizeMul: 0.86 },
+          { kind: "deer",  x: cw * 0.855, depth: 0.56, facing: -1, sizeMul: 1.18 },
+        ];
+        let bunnySeen = 0;
+        const cardAnimals = [];
+        for (const sp of specs) {
+          if (!unlockedKinds[sp.kind]) continue;
+          let src;
+          if (sp.kind === "bunny") {
+            const bunnies = animals.filter((a) => a.kind === "bunny");
+            src = bunnies[bunnySeen % bunnies.length];
+            bunnySeen++;
+          } else {
+            src = animals.find((a) => a.kind === sp.kind);
+          }
+          if (!src) continue;
+          cardAnimals.push({
+            ...src,
+            x: sp.x,
+            depth: sp.depth,
+            facing: sp.facing,
+            flipScale: sp.facing,
+            sizeMul: sp.sizeMul,
+            strideAmp: 0,
+            trotAmp: 0,
+            grazeAmt: 0,
+            curlAmt: 0,
+            sitAmt: sp.kind === "fox" ? 1 : 0,
+            standAmt: sp.kind === "bunny" && sp.sizeMul < 0.95 ? 1 : 0,
+            state: sp.kind === "deer" ? "admire" : sp.kind === "fox" ? "sit" : "sit",
+            bloomAmt: 0.55,
+            motes: src.motes.map((m) => ({ ...m, x: null, y: null })),
+          });
+        }
+        cardAnimals.sort((a, b) => a.depth - b.depth);
+        for (const a of cardAnimals) {
+          if (a.kind === "deer") drawDeer(a, 0);
+          else if (a.kind === "bunny") drawBunny(a, 0);
+          else if (a.kind === "fox") drawFox(a, 0);
+        }
+      } finally {
+        ctx = savedCtx;
+        w = savedW;
+        h = savedH;
+        mobile = savedMobile;
+        meadowTop = savedTop;
+        meadowBottom = savedBottom;
+      }
+    },
     onIgnite() {
       if (reduced) return;
       for (const a of animals) {
+        if (!unlockedKinds[a.kind]) continue;
         a.bloomAmt = 0.85;
         if (a.kind === "deer") {
           a.state = "admire";

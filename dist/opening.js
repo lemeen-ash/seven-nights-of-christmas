@@ -167,8 +167,11 @@
     stage.style.removeProperty("transform");
     delete document.documentElement.dataset.intro;
     if (keyboardExit) {
-      const action=document.getElementById("ignite");
-      (action.disabled?document.getElementById("add-photo"):action).focus({preventScroll:true});
+      const action = document.getElementById("ignite");
+      const fallback = document.documentElement.dataset.recipient
+        ? document.getElementById("open-keepsakes")
+        : document.getElementById("add-photo");
+      (action.disabled ? fallback : action)?.focus({ preventScroll: true });
     } else if (world) {
       world.focus({preventScroll:true});
     }

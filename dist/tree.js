@@ -74,7 +74,9 @@
     intro = 0,
     spread = 0,
     starAlpha = 0,
-    warmth = 0;
+    warmth = 0,
+    bonusCharms = false,
+    bonusCharmAlpha = 0;
   const particles = [],
     texture = document.getElementById("fir-texture"),
     dust = [],
@@ -1186,6 +1188,145 @@
     }
     ctx.restore();
   }
+  function drawBonusCharms(visibility) {
+    const target = bonusCharms ? 1 : 0;
+    bonusCharmAlpha = reduced ? target : damp(bonusCharmAlpha, target, 3.2, 0.032);
+    const alpha = visibility * bonusCharmAlpha;
+    if (alpha < 0.01) return;
+    // Three signature luminous crystal charms unlocked on Night 5 (Warm Snow)
+    const charms = [
+      { u: -0.27, v: 0.61, kind: "flake", phase: 0.4 },
+      { u: 0.31, v: 0.44, kind: "moon", phase: 2.2 },
+      { u: -0.34, v: 0.31, kind: "drop", phase: 4.1 },
+    ];
+    ctx.save();
+    for (const c of charms) {
+      const bx = cx + c.u * radius;
+      const by = foot - c.v * height;
+      const sway = reduced ? 0 : Math.sin(time * 1.45 + c.phase) * 0.085;
+      const pulse = reduced ? 1 : 0.84 + 0.16 * Math.sin(time * 2.5 + c.phase);
+      const sz = Math.max(7.5, height * 0.022);
+      const cord = sz * 1.25;
+
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(sway);
+
+      // Fine gold silk thread
+      ctx.globalAlpha = alpha * 0.85;
+      ctx.strokeStyle = "#f4d799";
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, cord);
+      ctx.stroke();
+
+      ctx.translate(0, cord + sz * 0.7);
+
+      // Soft starlight bloom behind charm
+      ctx.globalCompositeOperation = "screen";
+      const gr = sz * 2.8;
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, gr);
+      if (c.kind === "flake") {
+        g.addColorStop(0, "rgba(232, 246, 255, 0.82)");
+        g.addColorStop(0.45, "rgba(154, 210, 255, 0.28)");
+        g.addColorStop(1, "rgba(120, 180, 255, 0)");
+      } else {
+        g.addColorStop(0, "rgba(255, 244, 206, 0.86)");
+        g.addColorStop(0.45, "rgba(255, 204, 114, 0.32)");
+        g.addColorStop(1, "rgba(240, 165, 70, 0)");
+      }
+      ctx.globalAlpha = alpha * pulse * 0.9;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, gr, 0, TAU);
+      ctx.fill();
+
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = alpha * 0.96;
+
+      if (c.kind === "flake") {
+        // Faceted ice-crystal snowflake charm
+        ctx.strokeStyle = "#e8f6ff";
+        ctx.lineWidth = Math.max(1.15, sz * 0.14);
+        ctx.lineCap = "round";
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3;
+          const x2 = Math.cos(a) * sz;
+          const y2 = Math.sin(a) * sz;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+          // Tiny crystalline side spurs
+          const mx = Math.cos(a) * sz * 0.56;
+          const my = Math.sin(a) * sz * 0.56;
+          for (const side of [-1, 1]) {
+            const sa = a + side * 0.62;
+            ctx.beginPath();
+            ctx.moveTo(mx, my);
+            ctx.lineTo(mx + Math.cos(sa) * sz * 0.34, my + Math.sin(sa) * sz * 0.34);
+            ctx.stroke();
+          }
+        }
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.22, 0, TAU);
+        ctx.fill();
+      } else if (c.kind === "moon") {
+        // Sculpted golden crescent moon with dangling tiny star
+        const mg = ctx.createLinearGradient(-sz, -sz, sz, sz);
+        mg.addColorStop(0, "#fff8d8");
+        mg.addColorStop(0.55, "#f5cc78");
+        mg.addColorStop(1, "#c88734");
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.arc(0, 0, sz * 0.92, 0.45, Math.PI * 1.65, false);
+        ctx.arc(sz * 0.34, -sz * 0.12, sz * 0.72, Math.PI * 1.52, 0.55, true);
+        ctx.closePath();
+        ctx.fill();
+        // Tiny hanging 4-point star inside crescent curve
+        ctx.fillStyle = "#fffdf2";
+        const sx = sz * 0.22, sy = sz * 0.05, sr = sz * 0.26;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - sr);
+        ctx.lineTo(sx + sr * 0.32, sy - sr * 0.32);
+        ctx.lineTo(sx + sr, sy);
+        ctx.lineTo(sx + sr * 0.32, sy + sr * 0.32);
+        ctx.lineTo(sx, sy + sr);
+        ctx.lineTo(sx - sr * 0.32, sy + sr * 0.32);
+        ctx.lineTo(sx - sr, sy);
+        ctx.lineTo(sx - sr * 0.32, sy - sr * 0.32);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Faceted warm amber-gold crystal teardrop prism
+        const dg = ctx.createLinearGradient(-sz * 0.6, -sz, sz * 0.7, sz);
+        dg.addColorStop(0, "#fff9de");
+        dg.addColorStop(0.42, "#ffd98c");
+        dg.addColorStop(0.85, "#da9444");
+        dg.addColorStop(1, "#995c22");
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 1.08);
+        ctx.lineTo(sz * 0.62, -sz * 0.1);
+        ctx.lineTo(0, sz * 1.05);
+        ctx.lineTo(-sz * 0.62, -sz * 0.1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 252, 236, 0.78)";
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(0, -sz * 1.02);
+        ctx.lineTo(0, sz * 0.98);
+        ctx.moveTo(-sz * 0.54, -sz * 0.1);
+        ctx.lineTo(sz * 0.54, -sz * 0.1);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function star(alpha) {
     if (alpha < 0.01) return;
     const x = cx + tipU * radius;
@@ -1417,6 +1558,7 @@
     warmCanopy(visibility);
     drawWires(true, visibility);
     dressBranches();
+    drawBonusCharms(visibility);
     goldDust();
     stepEmbers(dt, visibility);
     stepFlurry(dt, visibility);
@@ -1475,6 +1617,7 @@
   function ignite(n, finale) {
     current = n;
     lit.add(n);
+    if (n === 4) bonusCharms = true;
     chaseAt = performance.now() / 1000;
     if (finale) {
       finaleAt = chaseAt;
@@ -1597,12 +1740,35 @@
     init,
     get formed() { return formed; },
     center() { return { x: cx, y: foot - height / 2 }; },
+    metrics() {
+      return {
+        cx,
+        foot,
+        height,
+        radius,
+        w,
+        h,
+        tipX: cx + tipU * radius,
+        tipY: foot - height * tipV,
+        spread,
+      };
+    },
+    onTree(x, y) {
+      return onTree(x, y);
+    },
+    brushAt(x, y, vx = 0, vy = 0) {
+      brushTree(x, y, vx, vy, true);
+    },
+    setBonusCharms(enabled) {
+      bonusCharms = Boolean(enabled);
+    },
     anchor,
     scatter,
     setLetters,
     ignite,
     setLit(days) {
       lit = new Set(days);
+      bonusCharms = lit.has(4);
       if (!lit.size) {
         current = -1;
         chaseAt = -100;

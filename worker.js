@@ -67,13 +67,19 @@ async function saveGift(request, env) {
       data.photos.some(p => p.night !== undefined && (!Number.isInteger(p.night) || p.night < 0 || p.night > 6)) ||
       new Set(data.photos.map((p, i) => p.night ?? i)).size !== data.photos.length ||
       (data.letters !== undefined && (typeof data.letters !== "string" || !/^[A-Za-z ]{0,12}$/.test(data.letters))) ||
+      (data.notes !== undefined && (!Array.isArray(data.notes) || data.notes.length > 6 || !data.notes.every(s => typeof s === "string" && s.length <= 80))) ||
+      (data.finaleLetter !== undefined && (typeof data.finaleLetter !== "string" || data.finaleLetter.length > 240)) ||
       typeof data.wish !== "string" || data.wish.length > 80 || !Array.isArray(data.lights) ||
       data.lights.length > 7 || !data.lights.every(n => Number.isInteger(n) && n >= 0 && n <= 6))
     return new Response(null, { status: 400 });
   const id = crypto.randomUUID();
+  const notes = Array.isArray(data.notes) ? data.notes.map(s => s.trim().slice(0, 80)) : [];
+  const finaleLetter = typeof data.finaleLetter === "string" ? data.finaleLetter.trim().slice(0, 240) : "";
   const payload = JSON.stringify({
     id, wish: data.wish, lights: [...new Set(data.lights)],
     letters: (data.letters || "").trim(),
+    ...(notes.some(Boolean) && { notes }),
+    ...(finaleLetter && { finaleLetter }),
     ...(data.edition === "calendar" && { edition: "calendar" }),
     photos: data.photos.map(({ image, ratio, night }) => ({ image, ratio, night })),
   }).replace(/</g, "\\u003c");
